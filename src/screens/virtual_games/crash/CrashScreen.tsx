@@ -103,6 +103,7 @@ const CrashScreen = () => {
     if (overlayTimer.current) clearTimeout(overlayTimer.current)
     overlayTimer.current = setTimeout(() => setShowOverlay(false), 2400)
     setLoading(false)
+    void getWallet(true)
   }
 
   // Plays the flight up to the crash point the server already settled.

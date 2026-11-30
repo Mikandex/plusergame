@@ -232,6 +232,7 @@ const LotteryScreen = () => {
       setHistory((prev) => [correct, ...prev].slice(0, 12))
       setDrawing(false)
       setFetchWallet(true)
+      void getWallet(true)
 
       runReveal(drewNumbers, () => {
         if (correct) {

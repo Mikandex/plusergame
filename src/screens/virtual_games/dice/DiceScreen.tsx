@@ -210,6 +210,8 @@ const DiceScreen = () => {
 
       setFetchWallet(true)
 
+      void getWallet(true)
+
     } catch (error: any) {
       sfx.error()
       Toast.show({

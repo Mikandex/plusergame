@@ -4,14 +4,15 @@ import { router } from 'expo-router'
 import { StatusBar } from 'expo-status-bar'
 import { Feather } from '@expo/vector-icons'
 import Header from '@/components/Header'
-import { GAME_DETAILS, SUPPORT_LINKS } from '@/constants/data'
+import { GAME_DETAILS } from '@/constants/data'
+import useSupportLinks from '@/hooks/useSupportLinks'
 import displayCurrency from '@/utils/displayCurrency'
 
 type Faq = { q: string; a: string }
 
 // Answers only state what the app and the API actually do. Payment timings, fees and
 // limits are left out until the business confirms them.
-function buildFaqs(): Faq[] {
+function buildFaqs(hasContact: boolean): Faq[] {
   const games = Object.values(GAME_DETAILS)
   const minStake = Math.min(...games.map((g) => g.minStake))
   const topMax = Math.max(...games.map((g) => g.maxStake))
@@ -56,7 +57,7 @@ function buildFaqs(): Faq[] {
       q: 'What happens if I leave a Mines round?',
       a: 'Your round stays open for 24 hours. Come back to the Mines game to keep opening tiles or cash out. A round left longer than 24 hours ends and its stake is lost.',
     },
-    ...(SUPPORT_LINKS.supportPhone || SUPPORT_LINKS.supportEmail
+    ...(hasContact
       ? [
           {
             q: 'How do I reach support?',
@@ -68,7 +69,9 @@ function buildFaqs(): Faq[] {
 }
 
 const FaqScreen = () => {
-  const faqs = useMemo(buildFaqs, [])
+  const { links } = useSupportLinks()
+  const hasContact = Boolean(links.supportPhone || links.supportEmail || links.whatsapp)
+  const faqs = useMemo(() => buildFaqs(hasContact), [hasContact])
   const [open, setOpen] = useState<number | null>(0)
 
   return (

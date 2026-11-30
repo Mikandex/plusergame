@@ -146,6 +146,7 @@ const RPSBetScreen = () => {
       overlayTimer.current = setTimeout(() => setShowOverlay(false), 1800)
       setRoundActive(false)
       setFetchWallet(true)
+      void getWallet(true)
     } catch (error: unknown) {
       sfx.error()
       setClashing(false)

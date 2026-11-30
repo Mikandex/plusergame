@@ -6,20 +6,17 @@ const showError = (reason: string) => {
   Toast.show({ type: 'error', text1: 'Unable to open', text2: reason });
 };
 
+// Open the link straight away. Linking.canOpenURL answers false on Android 11+ for tel:,
+// mailto: and many app links unless each is declared in the manifest, which made working
+// links look broken, so only report a problem when opening actually fails.
 const openLink = async (url: string) => {
   triggerHaptic('light');
+  if (!url) return;
 
   try {
-    const supported = await Linking.canOpenURL(url);
-
-    if (!supported) {
-      showError('No app available to handle this link');
-      return;
-    }
-
     await Linking.openURL(url);
   } catch (error: any) {
-    showError(error?.message || 'Please try again later');
+    showError(error?.message ? 'No app available to handle this link' : 'Please try again later');
   }
 };
 

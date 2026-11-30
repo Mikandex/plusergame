@@ -171,6 +171,7 @@ const MinesScreen = () => {
       if (!game) throw new Error(res.data?.message || 'The round did not start. Try again.')
       setRound(toRound(game))
       setFetchWallet(true)
+      void getWallet(true)
     } catch (error: unknown) {
       sfx.error()
       Toast.show({ type: 'error', text1: getApiErrorMessage(error) })
@@ -196,11 +197,13 @@ const MinesScreen = () => {
         triggerHaptic('lose')
         setHistory((prev) => [false, ...prev].slice(0, 12))
         flashOverlay()
+        void getWallet(true)
       } else if (next.status === 'cleared') {
         sfx.win()
         triggerHaptic('win')
         setHistory((prev) => [true, ...prev].slice(0, 12))
         flashOverlay()
+        void getWallet(true)
       } else {
         sfx.next()
       }
@@ -225,6 +228,7 @@ const MinesScreen = () => {
       triggerHaptic('win')
       setHistory((prev) => [true, ...prev].slice(0, 12))
       flashOverlay()
+      void getWallet(true)
     } catch (error: unknown) {
       sfx.error()
       Toast.show({ type: 'error', text1: getApiErrorMessage(error) })

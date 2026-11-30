@@ -95,6 +95,7 @@ const SpinWheelScreen = () => {
       triggerHaptic('lose')
     }
     setSpinning(false)
+    void getWallet(true)
   }
 
   const spinWheel = async () => {

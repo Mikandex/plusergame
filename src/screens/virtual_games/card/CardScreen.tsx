@@ -273,6 +273,7 @@ const CardScreen = () => {
       setHistory((prev) => [correct, ...prev].slice(0, 12))
       setRoundOver(true)
       setFetchWallet(true)
+      void getWallet(true)
 
       flipToPending(() => {
         setCanAdvance(true)

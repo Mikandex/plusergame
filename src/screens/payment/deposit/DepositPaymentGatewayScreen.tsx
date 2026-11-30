@@ -46,7 +46,8 @@ const DepositPaymentGatewayScreen = () => {
   const reference = first(params.reference) || ''
   const transactionReference = first(params.transaction_reference) || ''
   const merchantCallbackUrl =
-    `${CALLBACK_ORIGIN}?orderReference=${encodeURIComponent(transactionReference)}` +
+    // The callback looks the order up with Nomba, so it needs Nomba's order reference.
+    `${CALLBACK_ORIGIN}?orderReference=${encodeURIComponent(reference || transactionReference)}` +
     (reference ? `&orderId=${encodeURIComponent(reference)}` : '')
   const [currentUri, setCurrentUri] = useState(paylink || '')
   const [visible, setVisible] = useState(false)

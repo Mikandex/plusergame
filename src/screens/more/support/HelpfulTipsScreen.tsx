@@ -4,7 +4,8 @@ import { router } from 'expo-router'
 import { StatusBar } from 'expo-status-bar'
 import { Feather } from '@expo/vector-icons'
 import Header from '@/components/Header'
-import { GAME_DETAILS, SUPPORT_LINKS, type GameKey } from '@/constants/data'
+import { GAME_DETAILS, type GameKey } from '@/constants/data'
+import useSupportLinks from '@/hooks/useSupportLinks'
 import displayCurrency from '@/utils/displayCurrency'
 import openLink from '@/utils/openLink'
 
@@ -15,16 +16,17 @@ const GENERAL_TIPS = [
 ]
 
 const HelpfulTipsScreen = () => {
+  const { links } = useSupportLinks()
   const games = Object.entries(GAME_DETAILS) as [GameKey, (typeof GAME_DETAILS)[GameKey]][]
 
   return (
     <View className='h-full flex-1 bg-charcoal'>
       <Header title='Helpful Tips' onpress={() => router.back()} />
       <ScrollView className='flex-1 px-4' showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
-        {SUPPORT_LINKS.tutorialVideoUrl ? (
+        {links.tutorialVideoUrl ? (
           <TouchableOpacity
             activeOpacity={0.85}
-            onPress={() => openLink(SUPPORT_LINKS.tutorialVideoUrl)}
+            onPress={() => openLink(links.tutorialVideoUrl)}
             className='mt-4 flex-row items-center gap-3 rounded-xl bg-red px-4 py-4'
           >
             <Feather name='play-circle' size={26} color='#fff' />

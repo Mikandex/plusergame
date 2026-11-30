@@ -158,6 +158,7 @@ const HotColdScreen = () => {
       if (overlayTimer.current) clearTimeout(overlayTimer.current)
       overlayTimer.current = setTimeout(() => setShowOverlay(false), 1800)
       setFetchWallet(true)
+      void getWallet(true)
     } catch (error: unknown) {
       sfx.error()
       Toast.show({
