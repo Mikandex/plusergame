@@ -38,16 +38,16 @@ function buildFaqs(hasContact: boolean): Faq[] {
       a: 'Winnings are paid into your wallet. Your balance is shown at the top of every game and on the Home screen.',
     },
     {
-      q: 'Can I log in with my email?',
-      a: 'Yes. You can log in with the phone number or the email address on your account.',
+      q: 'How do I log in?',
+      a: 'Yes. Log in with the email address on your account.',
     },
     {
       q: 'I forgot my password. What do I do?',
-      a: 'On the Log In screen, tap Forgot Password and enter your phone number or email. We send you a code; enter it and choose a new password.',
+      a: 'On the Log In screen, tap Forgot Password and enter your email. We send you a code; enter it and choose a new password.',
     },
     {
       q: 'Why does it say my account is not verified?',
-      a: 'New accounts must be verified once. When you log in, a code is sent to your phone and email. Enter that code to finish.',
+      a: 'New accounts must be verified once. When you log in, a code is sent to your email. Enter that code to finish.',
     },
     {
       q: 'How does Crash work?',

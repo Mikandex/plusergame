@@ -156,7 +156,7 @@ export default function RegisterOTP() {
               {/* Form Card */}
               <View className="bg-charcoal-light rounded-3xl p-6" style={{ marginBottom: bottom + 16 }}>
 
-                <Text className="text-base text-center text-white mt-1 font-mmedium">Enter the 6-digit OTP code sent to your phone number and email</Text>
+                <Text className="text-base text-center text-white mt-1 font-mmedium">Enter the 6-digit OTP code sent to your email</Text>
                 <View className='mt-7'>
                     <OtpInput
                         key={emailKey}

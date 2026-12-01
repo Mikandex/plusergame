@@ -28,7 +28,7 @@ import { OTP_LENGTH, otpInputTheme } from '@/constants/otp';
 import CountDown from '@/components/CountDown';
 import { FontAwesome5 } from '@expo/vector-icons';
 import { OtpInput } from 'react-native-otp-entry';
-import { identifierSchema, identifierToPayload, type IdentifierPayload } from '@/utils/identifier';
+import { identifierSchema, identifierToPayload, type IdentifierPayload, IDENTIFIER_LABEL, IDENTIFIER_PLACEHOLDER } from '@/utils/identifier';
 
 const loginSchema = z
 .object({
@@ -251,7 +251,7 @@ export default function LogIn() {
               {/* Form Card */}
               <View className="bg-charcoal-light rounded-3xl p-6" style={{ marginBottom: bottom + 16 }}>
 
-                <FormField title="Phone Number or Email" value={form.identifier} placeholder="08010000001 or name@email.com" handleChangeText={(e: any) => setForm({ ...form, identifier: e })} keyboardType='email-address' autoCapitalize='none' autoCorrect={false} />
+                <FormField title={IDENTIFIER_LABEL} value={form.identifier} placeholder={IDENTIFIER_PLACEHOLDER} handleChangeText={(e: any) => setForm({ ...form, identifier: e })} keyboardType='email-address' autoCapitalize='none' autoCorrect={false} />
                 {/* <FormField title="Enter Pin" value={form.pin} placeholder="Enter here" handleChangeText={(e: any) => setForm({ ...form, pin: e })} otherStyles="mt-4" keyboardType='numeric'/> */}
 
                 <FormField title="Password" value={form.password} placeholder="Password" handleChangeText={(e: any) => setForm({ ...form, password: e })} otherStyles="mt-4" labelStyle='text-white'/>

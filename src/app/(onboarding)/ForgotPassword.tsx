@@ -21,7 +21,7 @@ import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-
 import Toast from 'react-native-toast-message';
 import z from 'zod';
 import { getApiErrorMessage } from '@/utils/apiErrorMessage';
-import { identifierSchema, identifierToPayload } from '@/utils/identifier';
+import { identifierSchema, identifierToPayload, IDENTIFIER_LABEL, IDENTIFIER_PLACEHOLDER } from '@/utils/identifier';
 
 const forgotSchema = z.object({
   identifier: identifierSchema,
@@ -97,7 +97,7 @@ export default function ForgotPassword() {
               {/* Form Card */}
               <View className="bg-charcoal-light rounded-3xl p-6" style={{ marginBottom: bottom + 16 }}>
 
-                <FormField title="Phone Number or Email" value={form.identifier} placeholder="08010000001 or name@email.com" handleChangeText={(e: any) => setForm({ ...form, identifier: e })} keyboardType='email-address' autoCapitalize='none' autoCorrect={false} />
+                <FormField title={IDENTIFIER_LABEL} value={form.identifier} placeholder={IDENTIFIER_PLACEHOLDER} handleChangeText={(e: any) => setForm({ ...form, identifier: e })} keyboardType='email-address' autoCapitalize='none' autoCorrect={false} />
 
                 <CustomButton title="Continue" handlePress={handleContinue} containerStyles="w-[70%] rounded-lg mt-8 mx-auto" textStyles='text-white'/>
 
