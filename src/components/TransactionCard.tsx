@@ -1,32 +1,104 @@
-import { View, Text, Pressable } from 'react-native'
-import React from 'react'
-import moment from 'moment'
 import displayCurrency from '@/utils/displayCurrency';
-import Feather from '@expo/vector-icons/Feather';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import moment from 'moment';
+import React from 'react';
+import { Pressable, Text, View } from 'react-native';
 import { transactionsType } from '../../types/types';
 
-const TransactionCard = ({item, handlePress, index}: {item: transactionsType; handlePress: () => void, index: number}) => {
+type Tx = transactionsType & { created_at?: string };
 
-  return (
-    <Pressable onPress={handlePress} className='border-b w-full h-28 bg-charcoal-light border-charcoal'>
-        <View className="flex-1 justify-between w-full flex-row items-start gap-2 rounded-lg px-4 py-2 my-1">
-          <View className="items-start flex-row gap-2 flex-1">
-            <View className={`flex items-center justify-center`}>
-              <Feather name={item?.payment_status === "successful" ? "arrow-down-right" : item?.payment_status === "failed" ? "arrow-up-right" : "minus"} color={item?.payment_status === "successful" ? "#22c55e" : item?.payment_status === "failed" ? "#ef4444" : "#f59e0b"} size={24}/>
-            </View>
-            <View className='flex-1'>
-              <Text className="font-mbold text-base capitalize text-white" numberOfLines={1}>{item?.category} -</Text>
-              <Text className="font-mregular text-sm my-1 text-gray" numberOfLines={1}>{moment(item?.paid_at).format('llll')}</Text>
-              <Text className="font-mmedium text-base text-gray" numberOfLines={1}>{item?.transaction_reference}</Text>
-            </View>
-          </View>
+const CATEGORY: Record<string, { label: string; icon: keyof typeof Ionicons.glyphMap }> = {
+  deposit: { label: 'Deposit', icon: 'arrow-down' },
+  withdrawal: { label: 'Withdrawal', icon: 'arrow-up' },
+  prize_money: { label: 'Winnings', icon: 'trophy-outline' },
+  bonus: { label: 'Bonus', icon: 'gift-outline' },
+  withdraw_reversed: { label: 'Withdrawal reversed', icon: 'refresh' },
+  ticket: { label: 'Game stake', icon: 'game-controller-outline' },
+  ticket_purchase: { label: 'Game stake', icon: 'game-controller-outline' },
+};
 
-          <View className='items-end justify-end'>
-            <Text className="font-bold text-base text-white">{displayCurrency(Number(item?.amount))}</Text>
-          </View>
-        </View>
-    </Pressable >
-  )
+export const STATUS_TONE: Record<string, { label: string; color: string; bg: string }> = {
+  successful: { label: 'Successful', color: '#22C55E', bg: 'rgba(34,197,94,0.12)' },
+  pending: { label: 'Pending', color: '#F5B83D', bg: 'rgba(245,184,61,0.12)' },
+  failed: { label: 'Failed', color: '#F87171', bg: 'rgba(248,113,113,0.12)' },
+  rejected: { label: 'Rejected', color: '#F87171', bg: 'rgba(248,113,113,0.12)' },
+  reversed: { label: 'Reversed', color: '#93C5FD', bg: 'rgba(147,197,253,0.12)' },
+};
+
+const titleCase = (s: string) => s.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+
+export function describeTransaction(item: Tx) {
+  const key = String(item?.category || '').toLowerCase();
+  const cat = CATEGORY[key] ?? { label: titleCase(key || 'Transaction'), icon: 'swap-vertical' as const };
+  const credit = String(item?.transaction_type || '').toLowerCase() === 'credit';
+  const status = STATUS_TONE[String(item?.payment_status || '').toLowerCase()] ?? STATUS_TONE.pending;
+  return { ...cat, credit, status };
 }
 
-export default TransactionCard
+/** paid_at is a zero date until a payment settles, so fall back to when it was created. */
+export function transactionDate(item: Tx) {
+  const paid = item?.paid_at && !String(item.paid_at).startsWith('0001') ? item.paid_at : '';
+  return moment(paid || item?.created_at || undefined);
+}
+
+const TransactionCard = ({ item, handlePress }: { item: Tx; handlePress: () => void; index?: number }) => {
+  const { label, icon, credit, status } = describeTransaction(item);
+  const failed = status === STATUS_TONE.failed || status === STATUS_TONE.rejected;
+
+  return (
+    <Pressable
+      onPress={handlePress}
+      accessibilityRole="button"
+      style={({ pressed }) => ({
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 12,
+        padding: 14,
+        borderRadius: 16,
+        backgroundColor: pressed ? '#222731' : '#1B1F27',
+        borderWidth: 1,
+        borderColor: '#232833',
+        marginBottom: 8,
+      })}
+    >
+      <View
+        style={{
+          width: 42,
+          height: 42,
+          borderRadius: 13,
+          backgroundColor: credit ? 'rgba(34,197,94,0.12)' : 'rgba(212,175,55,0.1)',
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+      >
+        <Ionicons name={icon} size={20} color={credit ? '#22C55E' : '#D4AF37'} />
+      </View>
+      <View style={{ flex: 1 }}>
+        <Text style={{ fontFamily: 'Montserrat-SemiBold', fontSize: 15, color: '#fff' }} numberOfLines={1}>
+          {label}
+        </Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4 }}>
+          <Text style={{ fontFamily: 'Montserrat-Regular', fontSize: 12.5, color: '#8A93A3' }}>{transactionDate(item).format('h:mm A')}</Text>
+          {status !== STATUS_TONE.successful ? (
+            <View style={{ paddingHorizontal: 7, paddingVertical: 2, borderRadius: 999, backgroundColor: status.bg }}>
+              <Text style={{ fontFamily: 'Montserrat-SemiBold', fontSize: 11, color: status.color }}>{status.label}</Text>
+            </View>
+          ) : null}
+        </View>
+      </View>
+      <Text
+        style={{
+          fontFamily: 'Montserrat-Bold',
+          fontSize: 15,
+          color: failed ? '#8A93A3' : credit ? '#22C55E' : '#fff',
+          textDecorationLine: failed ? 'line-through' : 'none',
+        }}
+      >
+        {credit ? '+' : '−'}
+        {displayCurrency(Number(item?.amount))}
+      </Text>
+    </Pressable>
+  );
+};
+
+export default TransactionCard;

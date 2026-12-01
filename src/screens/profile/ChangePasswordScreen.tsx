@@ -1,144 +1,125 @@
-import CustomButton from '@/components/CustomButton';
-import FormField from '@/components/FormField';
-import Header from '@/components/Header';
-import { images } from '@/constants';
+import AuthField, { type AuthFieldRef } from '@/components/auth/AuthField';
+import { AuthButton, fieldErrors } from '@/components/auth/AuthScreen';
+import PasswordRules, { passwordMeetsRules } from '@/components/auth/PasswordRules';
+import { MoneyScreen } from '@/components/payment/MoneyUI';
 import { axiosClient } from '@/globalApi';
 import { useLoaderStore } from '@/store/loaderStore';
+import { getApiErrorMessage } from '@/utils/apiErrorMessage';
 import { router } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
-import React, { useState } from 'react';
-import {
-  View,
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
-  ImageBackground,
-} from 'react-native';
-import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import React, { useRef, useState } from 'react';
+import { View } from 'react-native';
 import Toast from 'react-native-toast-message';
 import z from 'zod';
 
-const passwordSchema = z
-.object({
-  currentPassword: z
-    .string()
-    .min(1, "Current password is required"),
+const schema = z
+  .object({
+    currentPassword: z.string().min(1, 'Enter your current password'),
+    newPassword: z.string().refine(passwordMeetsRules, 'Password does not meet all the rules below'),
+    confirmNewPassword: z.string().min(1, 'Confirm your new password'),
+  })
+  .refine((d) => d.newPassword === d.confirmNewPassword, { message: 'Passwords do not match', path: ['confirmNewPassword'] })
+  .refine((d) => !d.newPassword || d.newPassword !== d.currentPassword, { message: 'Use a different password from your current one', path: ['newPassword'] });
 
-  newPassword: z
-    .string()
-    .min(8, "Password must be at least 8 characters")
-    .regex(/[A-Z]/, "Password must contain at least one uppercase letter")
-    .regex(/[a-z]/, "Password must contain at least one lowercase letter")
-    .regex(/[0-9]/, "Password must contain at least one number")
-    .regex(/[^A-Za-z0-9]/, "Password must contain at least one special character")
-    .meta({ description: "Password must be strong and secure" }),
-
-  confirmNewPassword: z
-    .string()
-    .min(1, "Please confirm your new password"),
-})
-.refine((data) => data.newPassword === data.confirmNewPassword, {
-  message: "New Passwords do not match",
-  path: ["confirmNewPassword"],
-});
-
+type Field = 'currentPassword' | 'newPassword' | 'confirmNewPassword';
+const EMPTY = { currentPassword: '', newPassword: '', confirmNewPassword: '' };
 
 export default function ChangePasswordScreen() {
+  const { isLoading, setLoading } = useLoaderStore();
+  const [form, setForm] = useState(EMPTY);
+  const [errors, setErrors] = useState<Partial<Record<Field, string>>>({});
+  const newRef = useRef<AuthFieldRef>(null);
+  const confirmRef = useRef<AuthFieldRef>(null);
 
-  const { isLoading, setLoading } = useLoaderStore()
+  const set = (field: Field) => (value: string) => {
+    setForm((f) => ({ ...f, [field]: value }));
+    if (errors[field]) setErrors((e) => ({ ...e, [field]: undefined }));
+  };
 
-  const [form, setForm] = useState({
-    currentPassword: '',
-    newPassword: '',
-    confirmNewPassword: ''
-  })
-
-  const bottom = useSafeAreaInsets().bottom;
-
-  const handleContinue = async () => {
-    if (isLoading) return
-
-    const result = passwordSchema.safeParse(form)
-            
+  const submit = async () => {
+    if (isLoading) return;
+    const result = schema.safeParse(form);
     if (!result.success) {
-      const firstIssue = result.error.issues[0];
-
-      return Toast.show({
-        type: 'info',
-        text1: firstIssue.message,
-        text2: "Please check your inputs.",
-      });
+      setErrors(fieldErrors(result.error.issues));
+      return;
     }
+    setErrors({});
 
-    console.log(form)
     try {
-
-      setLoading(true)
-  
-      const result = await axiosClient.patch("/auth/change-password", {
+      setLoading(true);
+      await axiosClient.patch('/auth/change-password', {
         current_password: form.currentPassword,
         new_password: form.newPassword,
-        confirm_new_password: form.confirmNewPassword
-      })
-
-      Toast.show({
-        type: 'success',
-        text1: result.data.message,
-        text2: "Password Updated",
+        confirm_new_password: form.confirmNewPassword,
       });
-
-      setForm({
-        currentPassword: '',
-        newPassword: '',
-        confirmNewPassword: ''
-      })
-
-    } catch (error: any) {
-      Toast.show({
-        type: 'error',
-        text1: error.response.data.message || "Please try again later"
-      });
-      console.log(error.response?.data)
-
+      Toast.show({ type: 'success', text1: 'Password changed' });
+      setForm(EMPTY);
+      router.back();
+    } catch (err: unknown) {
+      Toast.show({ type: 'error', text1: getApiErrorMessage(err) });
     } finally {
-      setLoading(false)
-    } 
-  } 
+      setLoading(false);
+    }
+  };
 
   return (
-    <SafeAreaProvider>
-      <SafeAreaView className='flex-1' edges={['left', 'right']}>
-        <ImageBackground source={images.splash} resizeMode="cover" className='flex-1 justify-center bg-charcoal'>
-   
-          <Header title="Change Password" onpress={() => router.back()} />
-
-          <KeyboardAvoidingView
-            behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-            keyboardVerticalOffset={Platform.OS === 'ios' ? 30 : 0}
-            className="flex-1"
-          >
-            <ScrollView
-              contentContainerStyle={{ flexGrow: 1, justifyContent: 'center' }}
-              className="p-4"
-              keyboardShouldPersistTaps="handled"
-            >
-
-              {/* Form Card */}
-              <View className="bg-charcoal-light rounded-3xl p-6" style={{ marginBottom: bottom + 16 }}>
-
-                <FormField title="Current Password" value={form.currentPassword} placeholder="Current Password" handleChangeText={(e: any) => setForm({ ...form, currentPassword: e })} otherStyles="mt-7" labelStyle='text-white'/>
-                <FormField title="New Password" value={form.newPassword} placeholder="New Password" handleChangeText={(e: any) => setForm({ ...form, newPassword: e })} otherStyles="mt-7" labelStyle='text-white'/>
-                <FormField title="Confirm New Password" value={form.confirmNewPassword} placeholder="Confirm New Password" handleChangeText={(e: any) => setForm({ ...form, confirmNewPassword: e })} otherStyles="mt-7" labelStyle='text-white'/>
-
-                <CustomButton title="Continue" handlePress={handleContinue} containerStyles="w-[70%] rounded-lg mt-8 mx-auto" textStyles='text-white'/>
-
-              </View>
-            </ScrollView>
-          </KeyboardAvoidingView>
-
-        </ImageBackground>
-      </SafeAreaView>
-      <StatusBar style="light" />
-    </SafeAreaProvider>
+    <MoneyScreen
+      title="Change password"
+      subtitle="Enter your current password, then choose a new one."
+      action={<AuthButton title="Update password" onPress={submit} loading={isLoading} />}
+    >
+      <AuthField
+        label="Current password"
+        icon="lock-closed-outline"
+        placeholder="Your current password"
+        secure
+        value={form.currentPassword}
+        onChangeText={set('currentPassword')}
+        error={errors.currentPassword}
+        autoCapitalize="none"
+        autoCorrect={false}
+        autoComplete="current-password"
+        textContentType="password"
+        returnKeyType="next"
+        onSubmitEditing={() => newRef.current?.focus()}
+        submitBehavior="submit"
+      />
+      <View className="mt-4">
+        <AuthField
+          ref={newRef}
+          label="New password"
+          icon="key-outline"
+          placeholder="Create a new password"
+          secure
+          value={form.newPassword}
+          onChangeText={set('newPassword')}
+          error={errors.newPassword}
+          autoCapitalize="none"
+          autoCorrect={false}
+          autoComplete="new-password"
+          textContentType="newPassword"
+          returnKeyType="next"
+          onSubmitEditing={() => confirmRef.current?.focus()}
+          submitBehavior="submit"
+        />
+        <PasswordRules password={form.newPassword} />
+      </View>
+      <AuthField
+        ref={confirmRef}
+        containerClassName="mt-4"
+        label="Confirm new password"
+        icon="key-outline"
+        placeholder="Type it again"
+        secure
+        value={form.confirmNewPassword}
+        onChangeText={set('confirmNewPassword')}
+        error={errors.confirmNewPassword}
+        autoCapitalize="none"
+        autoCorrect={false}
+        autoComplete="new-password"
+        textContentType="newPassword"
+        returnKeyType="done"
+        onSubmitEditing={submit}
+      />
+    </MoneyScreen>
   );
 }

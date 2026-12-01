@@ -1,347 +1,341 @@
-import Header from '@/components/Header'
-import { StatusBar } from 'expo-status-bar'
-import { useCallback, useEffect, useState } from 'react'
-import { FlatList, Modal, ScrollView, Text, TouchableWithoutFeedback, View } from 'react-native'
-import TransactionCard from '@/components/TransactionCard'
-import displayCurrency from '@/utils/displayCurrency'
-import { data } from '@/constants'
-import SelectDropdown from 'react-native-select-dropdown'
-import { StyleSheet } from 'react-native'
-import SearchInput from '@/components/SearchInput'
-import Entypo from '@expo/vector-icons/Entypo';
-import { router } from 'expo-router'
-import Loading from '@/components/Loading'
-import { transactionsType } from '../../../types/types'
-import { axiosClient } from '../../globalApi'
+import Loading from '@/components/Loading';
+import TransactionCard, { describeTransaction, transactionDate } from '@/components/TransactionCard';
+import displayCurrency from '@/utils/displayCurrency';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import * as Clipboard from 'expo-clipboard';
+import { router } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
+import moment from 'moment';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { FlatList, Modal, Pressable, ScrollView, Share, Text, TextInput, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Toast from 'react-native-toast-message';
+import { transactionsType } from '../../../types/types';
+import { axiosClient } from '../../globalApi';
 
 const PAGE_SIZE = 20;
 
-const TransactionScreen = () => {
+type Tx = transactionsType & { created_at?: string };
 
-  const [transactions, setTransactions] = useState<transactionsType[]>([])
-  const [loadingTransactions, setLoadingTransactions] = useState(true)
-  const [loadingMore, setLoadingMore] = useState(false)
-  const [transactionInfo, setTransactionInfo] = useState<transactionsType | null>(null)
-  const [showModal, setShowModal] = useState(false)
-  const [hasMore, setHasMore] = useState(false) 
-  const [refreshing, setRefreshing] = useState(false)
-  const [remark, setRemark] = useState<string | null>(null)
-  const [type, setType] = useState<string | null>(null)
-  const [search, setSearch] = useState("")
-  const [page, setPage] = useState(1);
+const TYPE_FILTERS = [
+  { label: 'All', value: null },
+  { label: 'Deposits', value: 'topup' },
+  { label: 'Withdrawals', value: 'payout' },
+  { label: 'Winnings', value: 'profit' },
+  { label: 'Bonus', value: 'bonus' },
+] as const;
 
-  const handleModal = (item: transactionsType) => {
-    setTransactionInfo(item)
-    setShowModal(true)
-  }
+const STATUS_FILTERS = [
+  { label: 'Any status', value: null },
+  { label: 'Successful', value: 'successful' },
+  { label: 'Pending', value: 'pending' },
+  { label: 'Failed', value: 'failed' },
+  { label: 'Reversed', value: 'reversed' },
+  { label: 'Rejected', value: 'rejected' },
+] as const;
 
-  useEffect(() => {
-    setPage(1)
-    setTransactions([])
-    getTransactions(1, false)
-  }, [remark, type])
-
-  useEffect(() => {
-    const timeout = setTimeout(() => {
-      setPage(1)
-      setTransactions([])
-      getTransactions(1, false)
-    }, 500)
-    return () => clearTimeout(timeout)
-  }, [search])
-
-  useEffect(() => {
-    if (page === 1) return
-    getTransactions(page, true)
-  }, [page])
-
-  const handleLoadMore = useCallback(() => {
-    if (loadingMore || loadingTransactions || !hasMore) return
-    setPage(prev => prev + 1)
-  }, [loadingMore, loadingTransactions, hasMore])
-
-  const handleSearchChange = (text: string) => {
-    setSearch(text)
-  }
-
-  const getTransactions = async (pageNum: number, isLoadMore: boolean) => {
-    if (isLoadMore) {
-      setLoadingMore(true)
-    } else {
-      setLoadingTransactions(true)
-    }
-
-    try {
-      let result
-      if (search) {
-        result = await axiosClient.get(`/transactions/search?search=${encodeURIComponent(search)}&limit=${PAGE_SIZE}&page=${pageNum}`)
-      } else {
-        let query = `/transactions/?limit=${PAGE_SIZE}&page=${pageNum}`
-        if (remark) query += `&payment_status=${remark}`
-        if (type) query += `&payment_type=${type}`
-        result = await axiosClient.get(query)
-      }
-
-      const newTransactions: transactionsType[] = result.data.transactions || []
-
-      setTransactions(prev => isLoadMore ? [...prev, ...newTransactions] : newTransactions)
-      setHasMore(result.data.has_more ?? false) 
-      console.log("tdata=", result.data)
-    } catch (error: any) {
-      console.log(error.response?.data || error.message)
-    } finally {
-      setLoadingTransactions(false)
-      setLoadingMore(false)
-    }
-  }
-
-  const handleRefresh = async () => {
-    setRefreshing(true)
-    try {
-      let result
-      if (search) {
-        result = await axiosClient.get(`/transactions/search?search=${encodeURIComponent(search)}&limit=${PAGE_SIZE}&page=1`)
-      } else {
-        let query = `/transactions/?limit=${PAGE_SIZE}&page=1`
-        if (remark) query += `&payment_status=${remark}`
-        if (type) query += `&payment_type=${type}`
-        result = await axiosClient.get(query)
-      }
-
-      const newTransactions: transactionsType[] = result.data.transactions || []
-      setTransactions(newTransactions) 
-      setHasMore(result.data.has_more ?? false)
-      setPage(1)
-    } catch (error: any) {
-      console.log(error.response?.data || error.message)
-    } finally {
-      setRefreshing(false)
-    }
-  }
-
-  const renderTickets = ({ item, index }: { item: transactionsType, index: number }) => (
-    <TransactionCard item={item} index={index} handlePress={() => handleModal(item)}/>
-  )
-
-  return (
-    <View className='h-full flex-1 bg-charcoal'>
-      <Header title='Transactions' onpress={() => router.back()}/>
-     
-      <View className="mt-4 px-4 flex-1">
-        <FlatList
-          ListHeaderComponent={() => (
-            <View className='bg-charcoal'>
-              <View className='flex flex-row w-full'>
-                <SearchInput
-                  placeholder="Search Transactions..."
-                  value={search}
-                  handleChangeText={handleSearchChange}
-                  otherStyles='w-full'
-                />
-              </View>
-              <View className='my-3 flex-row items-center justify-between gap-1'>
-                <SelectDropdown
-                  data={data.transactionType}
-                  defaultValue={data.transactionType.find(item => item.value === type) || null}
-                  onSelect={(selectedItem) => {
-                    setSearch("")
-                    setType(selectedItem.value)
-                  }}
-                  renderButton={(selectedItem, isOpened) => (
-                    <View style={styles.dropdownButtonStyle2} className='bg-gray'>
-                      <Text style={styles.dropdownButtonTxtStyle} className='font-mregular'>
-                        {(selectedItem && selectedItem.title) || 'Type'}
-                      </Text>
-                      <Entypo name={isOpened ? 'chevron-small-up' : 'chevron-small-down'} style={styles.dropdownButtonArrowStyle} size={30} color="#0F1115" />
-                    </View>
-                  )}
-                  renderItem={(item, index, isSelected) => (
-                    <View key={index} style={{ ...styles.dropdownItemStyle, ...(isSelected && { backgroundColor: '#D4AF37' }) }} className='bg-charcoal-light'>
-                      <Text style={styles.dropdownItemTxtStyle} className='text-white'>{item.title}</Text>
-                    </View>
-                  )}
-                  showsVerticalScrollIndicator={false}
-                  dropdownStyle={{ borderRadius: 8 }}
-                />
-
-                <SelectDropdown
-                  data={data.transactionRemark}
-                  defaultValue={data.transactionRemark.find(item => item.value === remark) || null}
-                  onSelect={(selectedItem) => {
-                    setSearch("")
-                    setRemark(selectedItem.value)
-                  }}
-                  renderButton={(selectedItem, isOpened) => (
-                    <View style={styles.dropdownButtonStyle1} className='bg-gray'>
-                      <Text style={styles.dropdownButtonTxtStyle} numberOfLines={1} className='font-mregular'>
-                        {(selectedItem && selectedItem.title) || 'Remark'}
-                      </Text>
-                      <Entypo name={isOpened ? 'chevron-small-up' : 'chevron-small-down'} style={styles.dropdownButtonArrowStyle} size={30} color="#0F1115" />
-                    </View>
-                  )}
-                  renderItem={(item, index, isSelected) => (
-                    <View key={index} style={{ ...styles.dropdownItemStyle, ...(isSelected && { backgroundColor: '#D4AF37' }) }} className='bg-charcoal-light'>
-                      <Text style={styles.dropdownItemTxtStyle} className='text-white'>{item.title}</Text>
-                    </View>
-                  )}
-                  showsVerticalScrollIndicator={false}
-                  dropdownStyle={{ borderRadius: 8 }}
-                />
-              </View>
-            </View>
-          )}
-          data={loadingTransactions ? [] : transactions}
-          keyExtractor={(item) => item.id}
-          renderItem={renderTickets}
-          showsVerticalScrollIndicator={false}
-          onEndReached={handleLoadMore}
-          onEndReachedThreshold={0.3}
-          refreshing={refreshing}
-          onRefresh={handleRefresh}
-          contentContainerStyle={{ paddingBottom: 16 }}
-          ListEmptyComponent={!loadingTransactions ? (
-            <View className="items-center justify-center py-44">
-              <Text className="text-xl text-center font-msbold text-white">
-                {search ? "No result found!" : "No Transactions yet!"}
-              </Text>
-              <Text className="text-sm text-center mt-1 font-mlight text-white">
-                All your transaction history will show here.
-              </Text>
-            </View>
-          ) : null}
-          ListFooterComponent={
-            loadingTransactions ? (
-              <View className="items-center justify-center py-44">
-                <Loading />
-              </View>
-            ) : loadingMore ? (
-              <View className="items-center justify-center py-6">
-                <Loading />
-              </View>
-            ) : null
-          }
-        />
-      </View>
-
-      <Modal
-        transparent={true}
-        visible={showModal}
-        statusBarTranslucent={true}
-        onRequestClose={() => setShowModal(false)}>
-        <View className="flex-1 justify-center items-center px-4" style={{ backgroundColor: 'rgba(0, 0, 0, 0.5)' }}>
-          <TouchableWithoutFeedback onPress={() => setShowModal(false)}>
-            <View className="absolute top-0 left-0 right-0 bottom-0" />
-          </TouchableWithoutFeedback>
-
-          <View className="rounded-2xl max-h-[60%] px-4 w-full bg-charcoal-light">
-            <ScrollView showsVerticalScrollIndicator={false}>
-              <View className='my-7 gap-5'>
-                <View className='flex-row items-center justify-between gap-3'>
-                  <View className='flex-row gap-2 items-center justify-between w-36'>
-                    <Text className='font-msbold text-lg text-white'>Amount</Text>
-                    <Text className='font-msbold text-xl text-white'>:</Text>
-                  </View>
-                  <Text className="text-base font-mmedium flex-1 text-white">{displayCurrency(Number(transactionInfo?.amount))}</Text>
-                </View>
-                <View className='flex-row items-center justify-between gap-3'>
-                  <View className='flex-row gap-2 items-center justify-between w-36'>
-                    <Text className='font-msbold text-lg text-white'>P-Type</Text>
-                    <Text className='font-msbold text-xl text-white'>:</Text>
-                  </View>
-                  <Text className="text-base font-mmedium flex-1 capitalize text-white">{transactionInfo?.payment_type}</Text>
-                </View>
-                <View className='flex-row items-center justify-between gap-3'>
-                  <View className='flex-row gap-2 items-center justify-between w-36'>
-                    <Text className='font-msbold text-lg text-white'>Status</Text>
-                    <Text className='font-msbold text-xl text-white'>:</Text>
-                  </View>
-                  <Text className={`text-base font-mmedium flex-1 capitalize ${transactionInfo?.payment_status === "successful" ? "text-green-600" : transactionInfo?.payment_status === "failed" ? "text-red-600" : "text-amber-600"}`}>
-                    {transactionInfo?.payment_status}
-                  </Text>
-                </View>
-                <View className='flex-row items-center justify-between gap-3'>
-                  <View className='flex-row gap-2 items-center justify-between w-36'>
-                    <Text className='font-msbold text-lg text-white'>Category</Text>
-                    <Text className='font-msbold text-xl text-white'>:</Text>
-                  </View>
-                  <Text className="text-base font-mmedium flex-1 capitalize text-white">{transactionInfo?.category}</Text>
-                </View>
-                <View className='flex-row items-center justify-between gap-3'>
-                  <View className='flex-row gap-2 items-center justify-between w-36'>
-                    <Text className='font-msbold text-lg text-white'>Type</Text>
-                    <Text className='font-msbold text-xl text-white'>:</Text>
-                  </View>
-                  <Text className={`text-base font-mmedium flex-1 capitalize ${transactionInfo?.transaction_type === "credit" ? "text-green-600" : transactionInfo?.transaction_type === "debit" ? "text-red-600" : "text-orange-600"}`}>
-                    {transactionInfo?.transaction_type}
-                  </Text>
-                </View>
-                <View className='flex-row items-start justify-between gap-3'>
-                  <View className='flex-row gap-2 items-center justify-between w-36'>
-                    <Text className='font-msbold text-lg text-white'>Txn No</Text>
-                    <Text className='font-msbold text-xl text-white'>:</Text>
-                  </View>
-                  <Text className="text-base font-mmedium flex-1 text-white">{transactionInfo?.transaction_reference}</Text>
-                </View>
-              </View>
-            </ScrollView>
-          </View>
-        </View>
-      </Modal>
-
-      <StatusBar style={"light"}/>
-    </View>
-  )
+function dayLabel(d: moment.Moment) {
+  if (d.isSame(moment(), 'day')) return 'Today';
+  if (d.isSame(moment().subtract(1, 'day'), 'day')) return 'Yesterday';
+  return d.isSame(moment(), 'year') ? d.format('ddd, D MMM') : d.format('D MMM YYYY');
 }
 
-export default TransactionScreen
+function Chip({ label, active, onPress }: { label: string; active: boolean; onPress: () => void }) {
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityState={{ selected: active }}
+      style={{
+        paddingHorizontal: 14,
+        height: 36,
+        borderRadius: 999,
+        justifyContent: 'center',
+        borderWidth: 1,
+        borderColor: active ? '#D4AF37' : '#2A303B',
+        backgroundColor: active ? 'rgba(212,175,55,0.14)' : '#161A21',
+      }}
+    >
+      <Text style={{ fontFamily: 'Montserrat-SemiBold', fontSize: 13, color: active ? '#D4AF37' : '#D1D5DB' }}>{label}</Text>
+    </Pressable>
+  );
+}
 
-const styles = StyleSheet.create({
-  dropdownButtonStyle1: {
-    width: "55%",
-    height: 45,
-    borderRadius: 6,
-    flexDirection: 'row',
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: 12,
-  },
-  dropdownButtonStyle2: {
-    width: "40%",
-    height: 45,
-    borderRadius: 6,
-    flexDirection: 'row',
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: 12,
-  },
-  dropdownButtonTxtStyle: {
-    flex: 1,
-    fontSize: 16,
-    color: '#0F1115'
-  },
-  dropdownButtonArrowStyle: {
-    fontSize: 30,
-  },
-  dropdownButtonIconStyle: {
-    fontSize: 28,
-    marginRight: 8,
-  },
-  dropdownItemStyle: {
-    width: '100%',
-    flexDirection: 'row',
-    paddingHorizontal: 12,
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingVertical: 12,
-  },
-  dropdownItemTxtStyle: {
-    flex: 1,
-    fontSize: 16,
-    fontWeight: '500',
-    fontFamily: "Raleway-Medium",
-  },
-  dropdownItemIconStyle: {
-    fontSize: 28,
-    marginRight: 8,
-  },
-});
+function DetailSheet({ tx, onClose }: { tx: Tx | null; onClose: () => void }) {
+  const { bottom } = useSafeAreaInsets();
+  if (!tx) return null;
+  const { label, icon, credit, status } = describeTransaction(tx);
+  const date = transactionDate(tx).format('D MMM YYYY, h:mm A');
+  const ref = tx.transaction_reference || tx.reference || '';
+  const amount = `${credit ? '+' : '−'}${displayCurrency(Number(tx.amount))}`;
+  const rows: [string, string, boolean?][] = [
+    ['Status', status.label],
+    ['Type', credit ? 'Money in' : 'Money out'],
+    ['Method', tx.payment_method ? tx.payment_method.charAt(0).toUpperCase() + tx.payment_method.slice(1) : ''],
+    ['Date', date],
+    ['Reference', ref, true],
+  ];
+
+  return (
+    <Modal transparent visible animationType="slide" statusBarTranslucent onRequestClose={onClose}>
+      <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.6)' }} onPress={onClose} />
+      <View style={{ backgroundColor: '#1B1F27', borderTopLeftRadius: 26, borderTopRightRadius: 26, padding: 20, paddingBottom: bottom + 20, borderTopWidth: 1, borderColor: '#2A303B' }}>
+        <View style={{ alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: '#3A414E', marginBottom: 18 }} />
+        <View style={{ alignItems: 'center' }}>
+          <View style={{ width: 56, height: 56, borderRadius: 18, backgroundColor: credit ? 'rgba(34,197,94,0.12)' : 'rgba(212,175,55,0.1)', alignItems: 'center', justifyContent: 'center' }}>
+            <Ionicons name={icon} size={26} color={credit ? '#22C55E' : '#D4AF37'} />
+          </View>
+          <Text style={{ marginTop: 12, fontFamily: 'Montserrat-SemiBold', fontSize: 15, color: '#9CA3AF' }}>{label}</Text>
+          <Text style={{ marginTop: 4, fontFamily: 'Montserrat-Bold', fontSize: 32, color: credit ? '#22C55E' : '#fff' }}>{amount}</Text>
+          <View style={{ marginTop: 8, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, backgroundColor: status.bg }}>
+            <Text style={{ fontFamily: 'Montserrat-SemiBold', fontSize: 12.5, color: status.color }}>{status.label}</Text>
+          </View>
+        </View>
+
+        <View style={{ marginTop: 20, borderRadius: 16, backgroundColor: '#161A21', paddingHorizontal: 14 }}>
+          {rows
+            .filter(([, v]) => v)
+            .map(([k, v, copy], i) => (
+              <View key={k} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 13, borderTopWidth: i === 0 ? 0 : 1, borderTopColor: '#232833' }}>
+                <Text style={{ fontFamily: 'Montserrat-Regular', fontSize: 13.5, color: '#9CA3AF' }}>{k}</Text>
+                <Text style={{ flex: 1, textAlign: 'right', fontFamily: 'Montserrat-SemiBold', fontSize: 13.5, color: '#fff' }} numberOfLines={2}>
+                  {v}
+                </Text>
+                {copy ? (
+                  <Pressable
+                    onPress={async () => {
+                      await Clipboard.setStringAsync(v);
+                      Toast.show({ type: 'success', text1: 'Reference copied' });
+                    }}
+                    hitSlop={10}
+                    accessibilityLabel="Copy reference"
+                  >
+                    <Ionicons name="copy-outline" size={16} color="#D4AF37" />
+                  </Pressable>
+                ) : null}
+              </View>
+            ))}
+        </View>
+
+        <View style={{ flexDirection: 'row', gap: 10, marginTop: 18 }}>
+          <Pressable
+            onPress={() => Share.share({ message: `Pluser Games ${label.toLowerCase()}\nAmount: ${amount}\nStatus: ${status.label}\nDate: ${date}\nReference: ${ref || '—'}` }).catch(() => {})}
+            style={{ flex: 1, height: 50, borderRadius: 14, borderWidth: 1.5, borderColor: '#2A303B', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }}
+          >
+            <Ionicons name="share-outline" size={18} color="#fff" />
+            <Text style={{ fontFamily: 'Montserrat-SemiBold', fontSize: 14.5, color: '#fff' }}>Share</Text>
+          </Pressable>
+          <Pressable onPress={onClose} style={{ flex: 1, height: 50, borderRadius: 14, backgroundColor: '#9A2121', alignItems: 'center', justifyContent: 'center' }}>
+            <Text style={{ fontFamily: 'Montserrat-SemiBold', fontSize: 14.5, color: '#fff' }}>Done</Text>
+          </Pressable>
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
+const TransactionScreen = () => {
+  const insets = useSafeAreaInsets();
+  const [transactions, setTransactions] = useState<Tx[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const [hasMore, setHasMore] = useState(false);
+  const [page, setPage] = useState(1);
+  const [selected, setSelected] = useState<Tx | null>(null);
+  const [type, setType] = useState<string | null>(null);
+  const [status, setStatus] = useState<string | null>(null);
+  const [search, setSearch] = useState('');
+  const requestId = useRef(0);
+
+  const fetchPage = useCallback(
+    async (pageNum: number) => {
+      const id = ++requestId.current;
+      let url: string;
+      if (search.trim()) {
+        url = `/transactions/search?search=${encodeURIComponent(search.trim())}&limit=${PAGE_SIZE}&page=${pageNum}`;
+      } else {
+        url = `/transactions/?limit=${PAGE_SIZE}&page=${pageNum}`;
+        if (status) url += `&payment_status=${status}`;
+        if (type) url += `&payment_type=${type}`;
+      }
+      const res = await axiosClient.get(url);
+      if (id !== requestId.current) return null;
+      return { rows: (res.data.transactions || []) as Tx[], more: Boolean(res.data.has_more) };
+    },
+    [search, status, type],
+  );
+
+  // Reload from page 1 when a filter changes; wait briefly while the player types.
+  useEffect(() => {
+    const t = setTimeout(
+      async () => {
+        setLoading(true);
+        try {
+          const r = await fetchPage(1);
+          if (r) {
+            setTransactions(r.rows);
+            setHasMore(r.more);
+            setPage(1);
+          }
+        } catch {
+          Toast.show({ type: 'error', text1: 'Could not load transactions' });
+        } finally {
+          setLoading(false);
+        }
+      },
+      search ? 450 : 0,
+    );
+    return () => clearTimeout(t);
+  }, [fetchPage, search]);
+
+  const loadMore = async () => {
+    if (loading || loadingMore || !hasMore) return;
+    setLoadingMore(true);
+    try {
+      const r = await fetchPage(page + 1);
+      if (r) {
+        setTransactions((prev) => [...prev, ...r.rows]);
+        setHasMore(r.more);
+        setPage((p) => p + 1);
+      }
+    } catch {
+      /* keep what is shown */
+    } finally {
+      setLoadingMore(false);
+    }
+  };
+
+  const refresh = async () => {
+    setRefreshing(true);
+    try {
+      const r = await fetchPage(1);
+      if (r) {
+        setTransactions(r.rows);
+        setHasMore(r.more);
+        setPage(1);
+      }
+    } catch {
+      /* keep what is shown */
+    } finally {
+      setRefreshing(false);
+    }
+  };
+
+  const filtered = Boolean(search.trim() || type || status);
+
+  const header = (
+    <View style={{ paddingTop: insets.top + 12 }}>
+      <Text style={{ fontFamily: 'Montserrat-Bold', fontSize: 28, color: '#fff', letterSpacing: -0.3 }}>Transactions</Text>
+      <Text style={{ marginTop: 4, fontFamily: 'Montserrat-Regular', fontSize: 14, color: '#9CA3AF' }}>Deposits, withdrawals, winnings and bonuses.</Text>
+
+      <View style={{ marginTop: 16, height: 50, borderRadius: 14, borderWidth: 1.5, borderColor: '#2A303B', backgroundColor: '#161A21', flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, gap: 10 }}>
+        <Ionicons name="search" size={18} color="#8A93A3" />
+        <TextInput
+          value={search}
+          onChangeText={setSearch}
+          placeholder="Search by reference or type"
+          placeholderTextColor="#5E6676"
+          autoCapitalize="none"
+          autoCorrect={false}
+          returnKeyType="search"
+          selectionColor="#D4AF37"
+          style={{ flex: 1, height: '100%', paddingVertical: 0, fontFamily: 'Montserrat-Medium', fontSize: 15, color: '#fff', includeFontPadding: false }}
+        />
+        {search ? (
+          <Pressable onPress={() => setSearch('')} hitSlop={10} accessibilityLabel="Clear search">
+            <Ionicons name="close-circle" size={18} color="#8A93A3" />
+          </Pressable>
+        ) : null}
+      </View>
+
+      {!search.trim() ? (
+        <>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingTop: 14 }}>
+            {TYPE_FILTERS.map((f) => (
+              <Chip key={f.label} label={f.label} active={type === f.value} onPress={() => setType(f.value)} />
+            ))}
+          </ScrollView>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingTop: 8, paddingBottom: 6 }}>
+            {STATUS_FILTERS.map((f) => (
+              <Chip key={f.label} label={f.label} active={status === f.value} onPress={() => setStatus(f.value)} />
+            ))}
+          </ScrollView>
+        </>
+      ) : null}
+    </View>
+  );
+
+  return (
+    <View style={{ flex: 1, backgroundColor: '#0F1115' }}>
+      <FlatList
+        data={loading ? [] : transactions}
+        keyExtractor={(item) => item.id}
+        ListHeaderComponent={header}
+        keyboardShouldPersistTaps="handled"
+        renderItem={({ item, index }) => {
+          const day = dayLabel(transactionDate(item));
+          const prevDay = index > 0 ? dayLabel(transactionDate(transactions[index - 1])) : null;
+          return (
+            <View>
+              {day !== prevDay ? (
+                <Text style={{ marginTop: 18, marginBottom: 10, fontFamily: 'Montserrat-SemiBold', fontSize: 12.5, color: '#8A93A3', letterSpacing: 0.8, textTransform: 'uppercase' }}>
+                  {day}
+                </Text>
+              ) : null}
+              <TransactionCard item={item} handlePress={() => setSelected(item)} />
+            </View>
+          );
+        }}
+        contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 24 }}
+        showsVerticalScrollIndicator={false}
+        onEndReached={loadMore}
+        onEndReachedThreshold={0.3}
+        refreshing={refreshing}
+        onRefresh={refresh}
+        ListEmptyComponent={
+          loading ? (
+            <View style={{ paddingVertical: 80, alignItems: 'center' }}>
+              <Loading />
+            </View>
+          ) : (
+            <View style={{ alignItems: 'center', paddingVertical: 64, paddingHorizontal: 20 }}>
+              <View style={{ width: 72, height: 72, borderRadius: 24, backgroundColor: '#1B1F27', alignItems: 'center', justifyContent: 'center' }}>
+                <Ionicons name={filtered ? 'search-outline' : 'receipt-outline'} size={32} color="#D4AF37" />
+              </View>
+              <Text style={{ marginTop: 16, fontFamily: 'Montserrat-Bold', fontSize: 18, color: '#fff' }}>{filtered ? 'Nothing matches' : 'No transactions yet'}</Text>
+              <Text style={{ marginTop: 6, textAlign: 'center', fontFamily: 'Montserrat-Regular', fontSize: 14, lineHeight: 20, color: '#9CA3AF' }}>
+                {filtered ? 'Try another search or filter.' : 'Your deposits, withdrawals and winnings will show here.'}
+              </Text>
+              {filtered ? (
+                <Pressable
+                  onPress={() => {
+                    setSearch('');
+                    setType(null);
+                    setStatus(null);
+                  }}
+                  style={{ marginTop: 16, paddingHorizontal: 18, height: 44, borderRadius: 12, borderWidth: 1.5, borderColor: '#2A303B', justifyContent: 'center' }}
+                >
+                  <Text style={{ fontFamily: 'Montserrat-SemiBold', fontSize: 14, color: '#fff' }}>Clear filters</Text>
+                </Pressable>
+              ) : (
+                <Pressable
+                  onPress={() => router.push('/(tabs)/home/Deposit')}
+                  style={{ marginTop: 16, paddingHorizontal: 18, height: 44, borderRadius: 12, backgroundColor: '#9A2121', justifyContent: 'center' }}
+                >
+                  <Text style={{ fontFamily: 'Montserrat-SemiBold', fontSize: 14, color: '#fff' }}>Make a deposit</Text>
+                </Pressable>
+              )}
+            </View>
+          )
+        }
+        ListFooterComponent={loadingMore ? <View style={{ paddingVertical: 20, alignItems: 'center' }}><Loading /></View> : undefined}
+      />
+
+      <DetailSheet tx={selected} onClose={() => setSelected(null)} />
+      <StatusBar style="light" />
+    </View>
+  );
+};
+
+export default TransactionScreen;
