@@ -1,5 +1,6 @@
 import AuthScreen, { AuthButton, AuthFooterLink } from '@/components/auth/AuthScreen';
 import CodeEntry, { maskDestination } from '@/components/auth/CodeEntry';
+import { DEFAULT_CHANNEL, SwitchChannelLink, type OtpChannel } from '@/components/auth/ChannelPicker';
 import { OTP_LENGTH } from '@/constants/otp';
 import { axiosClient } from '@/globalApi';
 import { useAuthStore } from '@/store/AuthStore';
@@ -20,7 +21,7 @@ export default function RegisterOTP() {
 
   // { phone, email } from Create Account. The code is looked up by phone number.
   const { user } = useLocalSearchParams<{ user?: string }>();
-  const account = useMemo<{ phone?: string; email?: string } | null>(() => {
+  const account = useMemo<{ phone?: string; email?: string; channel?: OtpChannel } | null>(() => {
     try {
       return user ? JSON.parse(user) : null;
     } catch {
@@ -30,6 +31,8 @@ export default function RegisterOTP() {
 
   const [otp, setOtp] = useState('');
   const [error, setError] = useState<string | undefined>();
+  const [channel, setChannel] = useState<OtpChannel>(account?.channel ?? DEFAULT_CHANNEL);
+  const [switching, setSwitching] = useState(false);
 
   const verify = async (code = otp) => {
     if (isLoading) return;
@@ -71,10 +74,10 @@ export default function RegisterOTP() {
     }
   };
 
-  const resend = async () => {
+  const resend = async (via: OtpChannel = channel) => {
     if (!account?.phone) return false;
     try {
-      const result = await axiosClient.post('/auth/resend-otp', { phone_number: account.phone });
+      const result = await axiosClient.post('/auth/resend-otp', { phone_number: account.phone, channel: via });
       Toast.show({ type: 'success', text1: result.data?.message || 'A new code is on its way.' });
       return true;
     } catch (err: unknown) {
@@ -85,20 +88,32 @@ export default function RegisterOTP() {
 
   return (
     <AuthScreen
-      title="Check your phone"
+      title={channel === 'sms' ? 'Check your phone' : 'Check your email'}
       subtitle="Enter the code to confirm your account and start playing."
       footer={<AuthFooterLink question="Wrong details?" action="Edit account" onPress={() => router.back()} />}
     >
       <CodeEntry
-        sentTo={[account?.phone ? maskDestination(account.phone) : '', account?.email ? maskDestination(account.email) : '']
-          .filter(Boolean)
-          .join(' and ') || 'your phone and email'}
+        key={channel}
+        sentTo={
+          channel === 'sms'
+            ? account?.phone ? maskDestination(account.phone) : 'your phone'
+            : account?.email ? maskDestination(account.email) : 'your email'
+        }
         onChange={(code) => {
           setOtp(code);
           if (error) setError(undefined);
         }}
         onComplete={(code) => verify(code)}
-        onResend={resend}
+        onResend={() => resend()}
+      />
+      <SwitchChannelLink
+        current={channel}
+        busy={switching}
+        onSwitch={async (next) => {
+          setSwitching(true);
+          if (await resend(next)) setChannel(next);
+          setSwitching(false);
+        }}
       />
       {error ? (
         <Text style={{ marginTop: 12, textAlign: 'center', fontFamily: 'Montserrat-Medium', fontSize: 13, color: '#F87171' }}>{error}</Text>

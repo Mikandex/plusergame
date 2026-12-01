@@ -1,6 +1,8 @@
 import AuthField, { type AuthFieldRef } from '@/components/auth/AuthField';
 import AuthScreen, { AuthButton, AuthFooterLink, fieldErrors } from '@/components/auth/AuthScreen';
 import PasswordRules, { passwordMeetsRules } from '@/components/auth/PasswordRules';
+import ChannelPicker, { DEFAULT_CHANNEL, type OtpChannel } from '@/components/auth/ChannelPicker';
+import { maskDestination } from '@/components/auth/CodeEntry';
 import { axiosClient } from '@/globalApi';
 import { useLoaderStore } from '@/store/loaderStore';
 import { getApiErrorMessage, getApiErrorStatus } from '@/utils/apiErrorMessage';
@@ -37,6 +39,7 @@ export default function Register() {
   const { isLoading, setLoading } = useLoaderStore();
   const [form, setForm] = useState<Form>(EMPTY);
   const [errors, setErrors] = useState<Partial<Record<Field, string>>>({});
+  const [channel, setChannel] = useState<OtpChannel>(DEFAULT_CHANNEL);
   const refs = {
     lastName: useRef<AuthFieldRef>(null),
     phoneNumber: useRef<AuthFieldRef>(null),
@@ -73,11 +76,12 @@ export default function Register() {
         password: form.password,
         confirm_password: form.confirmPassword,
         referral_code: form.referralCode?.trim(),
+        channel,
       });
 
       router.push({
         pathname: '/(onboarding)/RegisterOTP',
-        params: { user: JSON.stringify({ phone: res.data?.user?.phoneNumber || phone, email: form.email.trim().toLowerCase() }) },
+        params: { user: JSON.stringify({ phone: res.data?.user?.phoneNumber || phone, email: form.email.trim().toLowerCase(), channel }) },
       });
     } catch (error: unknown) {
       const message = getApiErrorMessage(error);
@@ -94,7 +98,7 @@ export default function Register() {
   return (
     <AuthScreen
       title="Create your account"
-      subtitle="Join Pluser Games in under a minute. We'll text and email you a code to confirm it's you."
+      subtitle="Join Pluser Games in under a minute. We'll send you a code to confirm it's you."
       footer={<AuthFooterLink question="Already have an account?" action="Log in" onPress={() => router.replace('/(onboarding)/LogIn')} />}
     >
       <View style={{ flexDirection: 'row', gap: 12 }}>
@@ -221,6 +225,17 @@ export default function Register() {
         returnKeyType="done"
         onSubmitEditing={handleContinue}
       />
+
+      <View className="mt-6">
+        <ChannelPicker
+          value={channel}
+          onChange={setChannel}
+          details={{
+            sms: form.phoneNumber.length >= 10 ? maskDestination(form.phoneNumber) : 'To your phone',
+            email: form.email.includes('@') ? maskDestination(form.email.trim()) : 'To your email',
+          }}
+        />
+      </View>
 
       <View className="mt-6">
         <AuthButton title="Create account" onPress={handleContinue} loading={isLoading} />

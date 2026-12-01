@@ -63,7 +63,7 @@ export default function CodeEntry({ sentTo, onChange, onComplete, onResend, rese
           marginBottom: 16,
         }}
       >
-        <Ionicons name="mail-unread-outline" size={30} color="#D4AF37" />
+        <Ionicons name={!sentTo || sentTo.includes('@') || sentTo.includes('email') ? 'mail-unread-outline' : 'chatbubble-ellipses-outline'} size={30} color="#D4AF37" />
       </View>
 
       {sentTo ? (
