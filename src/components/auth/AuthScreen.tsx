@@ -2,7 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import React from 'react';
-import { Image, ImageBackground, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from 'react-native';
+import { Image, ImageBackground, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { images } from '@/constants';
 
@@ -88,25 +88,25 @@ export default function AuthScreen({ title, subtitle, children, footer, onBack }
 export function AuthButton({ title, onPress, loading, disabled }: { title: string; onPress: () => void; loading?: boolean; disabled?: boolean }) {
   const inactive = loading || disabled;
   return (
-    <Pressable
+    <TouchableOpacity
       onPress={onPress}
       disabled={inactive}
+      activeOpacity={0.85}
       accessibilityRole="button"
       accessibilityState={{ disabled: inactive, busy: loading }}
-      style={({ pressed }) => ({
+      style={{
         height: 56,
         borderRadius: 14,
         backgroundColor: '#9A2121',
         alignItems: 'center',
         justifyContent: 'center',
-        opacity: inactive ? 0.6 : pressed ? 0.85 : 1,
-        transform: [{ scale: pressed ? 0.99 : 1 }],
-      })}
+        opacity: inactive ? 0.6 : 1,
+      }}
     >
       <Text style={{ fontFamily: 'Montserrat-SemiBold', fontSize: 16, color: '#fff', letterSpacing: 0.2 }}>
         {loading ? 'Please wait…' : title}
       </Text>
-    </Pressable>
+    </TouchableOpacity>
   );
 }
 

@@ -2,7 +2,7 @@ import displayCurrency from '@/utils/displayCurrency';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import moment from 'moment';
 import React from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Text, TouchableOpacity, View } from 'react-native';
 import { transactionsType } from '../../types/types';
 
 type Tx = transactionsType & { created_at?: string };
@@ -46,20 +46,21 @@ const TransactionCard = ({ item, handlePress }: { item: Tx; handlePress: () => v
   const failed = status === STATUS_TONE.failed || status === STATUS_TONE.rejected;
 
   return (
-    <Pressable
+    <TouchableOpacity
       onPress={handlePress}
+      activeOpacity={0.75}
       accessibilityRole="button"
-      style={({ pressed }) => ({
+      style={{
         flexDirection: 'row',
         alignItems: 'center',
         gap: 12,
         padding: 14,
         borderRadius: 16,
-        backgroundColor: pressed ? '#222731' : '#1B1F27',
+        backgroundColor: '#1B1F27',
         borderWidth: 1,
         borderColor: '#232833',
         marginBottom: 8,
-      })}
+      }}
     >
       <View
         style={{
@@ -97,7 +98,7 @@ const TransactionCard = ({ item, handlePress }: { item: Tx; handlePress: () => v
         {credit ? '+' : '−'}
         {displayCurrency(Number(item?.amount))}
       </Text>
-    </Pressable>
+    </TouchableOpacity>
   );
 };
 

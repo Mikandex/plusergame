@@ -13,7 +13,7 @@ import { Image as ExpoImage } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import React, { useState } from 'react';
-import { ActivityIndicator, Image, Modal, Pressable, Text, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, Image, Modal, Pressable, Text, TouchableOpacity, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 const GOLD = '#D4AF37';
@@ -141,22 +141,24 @@ export function WalletHero() {
           </Pressable>
 
           <View style={{ flexDirection: 'row', gap: 10, marginTop: 16 }}>
-            <Pressable
+            <TouchableOpacity
               onPress={() => router.push('/(tabs)/home/Deposit')}
+              activeOpacity={0.85}
               accessibilityRole="button"
-              style={({ pressed }) => ({ flex: 1, height: 48, borderRadius: 14, backgroundColor: '#9A2121', opacity: pressed ? 0.85 : 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 })}
+              style={{ flex: 1, height: 48, borderRadius: 14, backgroundColor: '#9A2121', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 }}
             >
               <Ionicons name="add-circle-outline" size={19} color="#fff" />
               <Text style={{ fontFamily: 'Montserrat-SemiBold', fontSize: 14.5, color: '#fff' }}>Deposit</Text>
-            </Pressable>
-            <Pressable
+            </TouchableOpacity>
+            <TouchableOpacity
               onPress={() => router.push('/(tabs)/home/Withdraw')}
+              activeOpacity={0.7}
               accessibilityRole="button"
-              style={({ pressed }) => ({ flex: 1, height: 48, borderRadius: 14, borderWidth: 1.5, borderColor: 'rgba(212,175,55,0.55)', backgroundColor: pressed ? 'rgba(212,175,55,0.12)' : 'transparent', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 })}
+              style={{ flex: 1, height: 48, borderRadius: 14, borderWidth: 1.5, borderColor: 'rgba(212,175,55,0.55)', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 }}
             >
               <Ionicons name="arrow-up-circle-outline" size={19} color={GOLD} />
               <Text style={{ fontFamily: 'Montserrat-SemiBold', fontSize: 14.5, color: GOLD }}>Withdraw</Text>
-            </Pressable>
+            </TouchableOpacity>
           </View>
         </LinearGradient>
       </LinearGradient>
@@ -222,9 +224,8 @@ export function SectionTitle({ icon, title, right }: { icon: keyof typeof Ionico
 export function FeaturedGame({ game }: { game: VirtualGame }) {
   const authed = useAuthStore((s) => s.isAuthenticated);
   return (
-    <Pressable onPress={() => play(game.route, authed)} accessibilityRole="button" accessibilityLabel={`Play ${game.title}`}>
-      {({ pressed }) => (
-        <View style={{ borderRadius: 22, overflow: 'hidden', borderWidth: 1, borderColor: '#2A303B', transform: [{ scale: pressed ? 0.99 : 1 }] }}>
+    <TouchableOpacity onPress={() => play(game.route, authed)} activeOpacity={0.85} accessibilityRole="button" accessibilityLabel={`Play ${game.title}`}>
+      <View style={{ borderRadius: 22, overflow: 'hidden', borderWidth: 1, borderColor: '#2A303B' }}>
           <LinearGradient colors={['#232A36', '#141821']} start={[0, 0]} end={[1, 1]} style={{ flexDirection: 'row', alignItems: 'center', padding: 16, gap: 12 }}>
             <View style={{ flex: 1 }}>
               <View style={{ alignSelf: 'flex-start', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, backgroundColor: 'rgba(212,175,55,0.15)' }}>
@@ -241,9 +242,8 @@ export function FeaturedGame({ game }: { game: VirtualGame }) {
             </View>
             <Image source={game.image} resizeMode="contain" style={{ width: 120, height: 120 }} />
           </LinearGradient>
-        </View>
-      )}
-    </Pressable>
+      </View>
+    </TouchableOpacity>
   );
 }
 
@@ -256,9 +256,8 @@ export function GamesGrid() {
   return (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
       {VIRTUAL_GAMES.map((g) => (
-        <Pressable key={g.id} onPress={() => play(g.route, authed)} accessibilityRole="button" accessibilityLabel={`Play ${g.title}`} style={{ width: tile }}>
-          {({ pressed }) => (
-            <View style={{ borderRadius: 18, backgroundColor: '#1B1F27', borderWidth: 1, borderColor: pressed ? 'rgba(212,175,55,0.6)' : '#232833', overflow: 'hidden', transform: [{ scale: pressed ? 0.98 : 1 }] }}>
+        <TouchableOpacity key={g.id} onPress={() => play(g.route, authed)} activeOpacity={0.8} accessibilityRole="button" accessibilityLabel={`Play ${g.title}`} style={{ width: tile }}>
+            <View style={{ borderRadius: 18, backgroundColor: '#1B1F27', borderWidth: 1, borderColor: '#232833', overflow: 'hidden' }}>
               <LinearGradient colors={['#232A36', '#1B1F27']} style={{ height: tile * 0.72, alignItems: 'center', justifyContent: 'center' }}>
                 <Image source={g.image} resizeMode="contain" style={{ width: tile * 0.62, height: tile * 0.58 }} />
               </LinearGradient>
@@ -276,8 +275,7 @@ export function GamesGrid() {
                 </Text>
               </View>
             </View>
-          )}
-        </Pressable>
+        </TouchableOpacity>
       ))}
     </View>
   );

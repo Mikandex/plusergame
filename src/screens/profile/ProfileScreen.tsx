@@ -12,7 +12,7 @@ import { router } from 'expo-router';
 import * as SecureStore from 'expo-secure-store';
 import { StatusBar } from 'expo-status-bar';
 import React from 'react';
-import { Alert, Image, Pressable, ScrollView, Text, View } from 'react-native';
+import { Alert, Image, Pressable, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 type Item = { label: string; icon: keyof typeof Ionicons.glyphMap; onPress: () => void; detail?: string };
@@ -25,20 +25,20 @@ function MenuGroup({ title, items }: { title: string; items: Item[] }) {
       </Text>
       <View style={{ borderRadius: 18, backgroundColor: '#1B1F27', borderWidth: 1, borderColor: '#232833', overflow: 'hidden' }}>
         {items.map((item, i) => (
-          <Pressable
+          <TouchableOpacity
             key={item.label}
             onPress={item.onPress}
+            activeOpacity={0.6}
             accessibilityRole="button"
-            style={({ pressed }) => ({
+            style={{
               flexDirection: 'row',
               alignItems: 'center',
               gap: 14,
               paddingHorizontal: 16,
               paddingVertical: 15,
-              backgroundColor: pressed ? '#222731' : 'transparent',
               borderTopWidth: i === 0 ? 0 : 1,
               borderTopColor: '#232833',
-            })}
+            }}
           >
             <View style={{ width: 36, height: 36, borderRadius: 11, backgroundColor: '#161A21', alignItems: 'center', justifyContent: 'center' }}>
               <Ionicons name={item.icon} size={19} color="#D4AF37" />
@@ -48,7 +48,7 @@ function MenuGroup({ title, items }: { title: string; items: Item[] }) {
               {item.detail ? <Text style={{ marginTop: 2, fontFamily: 'Montserrat-Regular', fontSize: 12.5, color: '#8A93A3' }}>{item.detail}</Text> : null}
             </View>
             <Ionicons name="chevron-forward" size={18} color="#5E6676" />
-          </Pressable>
+          </TouchableOpacity>
         ))}
       </View>
     </View>
@@ -166,25 +166,26 @@ export default function ProfileScreen() {
           ]}
         />
 
-        <Pressable
+        <TouchableOpacity
           onPress={confirmLogout}
+          activeOpacity={0.7}
           accessibilityRole="button"
-          style={({ pressed }) => ({
+          style={{
             marginTop: 24,
             height: 54,
             borderRadius: 16,
             borderWidth: 1.5,
             borderColor: 'rgba(248,113,113,0.35)',
-            backgroundColor: pressed ? 'rgba(248,113,113,0.12)' : 'rgba(248,113,113,0.06)',
+            backgroundColor: 'rgba(248,113,113,0.06)',
             flexDirection: 'row',
             alignItems: 'center',
             justifyContent: 'center',
             gap: 8,
-          })}
+          }}
         >
           <Ionicons name="log-out-outline" size={20} color="#F87171" />
           <Text style={{ fontFamily: 'Montserrat-SemiBold', fontSize: 15, color: '#F87171' }}>Log out</Text>
-        </Pressable>
+        </TouchableOpacity>
 
         {version ? (
           <Text style={{ marginTop: 18, textAlign: 'center', fontFamily: 'Montserrat-Regular', fontSize: 12, color: '#5E6676' }}>Pluser Games v{version}</Text>
