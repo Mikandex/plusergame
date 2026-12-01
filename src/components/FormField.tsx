@@ -44,11 +44,12 @@ const FormField = ({
         </Text>
       ) : null}
       <View
-        className={`${inputBg ? inputBg : 'bg-gray'} border w-full h-[46px] px-4 rounded-lg ${isFocused ? 'border-red' : 'border-gray'} items-center flex-row gap-1`}
+        className={`${inputBg ? inputBg : 'bg-gray'} border w-full h-[50px] px-4 rounded-lg ${isFocused ? 'border-red' : 'border-gray'} items-center flex-row gap-1`}
       >
         <TextInput
-          className={`${inputBg ? inputBg : 'bg-inputBg'} flex-1 text-black font-mregular text-base h-full`}
-          style={{ textAlignVertical: 'center' }}
+          className={`${inputBg ? inputBg : 'bg-inputBg'} flex-1 text-black font-mregular text-base`}
+          // No vertical padding and no extra font padding, so Montserrat sits centred on iOS too.
+          style={{ height: '100%', paddingVertical: 0, includeFontPadding: false, textAlignVertical: 'center' }}
           value={value}
           placeholder={placeholder}
           placeholderTextColor="#1B1F27"

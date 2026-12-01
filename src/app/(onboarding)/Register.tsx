@@ -1,242 +1,268 @@
-import CustomButton from '@/components/CustomButton';
-import FormField from '@/components/FormField';
-import Header from '@/components/Header';
-import { images } from '@/constants';
+import AuthField, { type AuthFieldRef } from '@/components/auth/AuthField';
+import AuthScreen, { AuthButton, AuthFooterLink, fieldErrors } from '@/components/auth/AuthScreen';
 import { axiosClient } from '@/globalApi';
-import { useAuthStore } from '@/store/AuthStore';
 import { useLoaderStore } from '@/store/loaderStore';
-import { Octicons } from '@expo/vector-icons';
+import { getApiErrorMessage, getApiErrorStatus } from '@/utils/apiErrorMessage';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
-import React, { useState } from 'react';
-import {
-  View,
-  Text,
-  TouchableOpacity,
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
-  ImageBackground,
-} from 'react-native';
-import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import React, { useRef, useState } from 'react';
+import { Text, View } from 'react-native';
 import Toast from 'react-native-toast-message';
 import z from 'zod';
-import { getApiErrorMessage, getApiErrorStatus } from '@/utils/apiErrorMessage';
 
-// const registerSchema = z
-// .object({
-
-//   phoneNumber: z
-//     .string()
-//     .min(10, "Phone number is less than 10 digits")
-//     .max(11,"Phone number is greater than 11 digits")
-//     .regex(/^\d+$/, "Phone number must contain only digits"),
-
-//   fullName: z
-//     .string()
-//     .min(1, "Fullname is required"),
-
-//   pin: z
-//   .string()
-//   .length(4, "PIN must be exactly 4 digits")
-//   .regex(/^\d+$/, "PIN must contain only digits"),
-
-//   confirmPin: z
-//   .string()
-//   .min(1, "Please confirm your PIN"),
-// })
-// .refine((data) => data.pin === data.confirmPin, {
-//   message: "PINs do not match",
-//   path: ["confirmPin"],
-// })
-
+const PASSWORD_RULES = [
+  { label: '8+ characters', test: (p: string) => p.length >= 8 },
+  { label: 'Uppercase letter', test: (p: string) => /[A-Z]/.test(p) },
+  { label: 'Lowercase letter', test: (p: string) => /[a-z]/.test(p) },
+  { label: 'Number', test: (p: string) => /[0-9]/.test(p) },
+  { label: 'Symbol (e.g. ! @ #)', test: (p: string) => /[^A-Za-z0-9]/.test(p) },
+];
 
 const registerSchema = z
-.object({
+  .object({
+    firstName: z.string().trim().min(1, 'Enter your first name'),
+    lastName: z.string().trim().min(1, 'Enter your last name'),
+    phoneNumber: z
+      .string()
+      .trim()
+      .regex(/^\d+$/, 'Use digits only, e.g. 08012345678')
+      .refine((v) => (v.startsWith('0') ? v.length === 11 : v.length === 10), 'Enter an 11-digit number, e.g. 08012345678'),
+    email: z.string().trim().email('Enter a valid email address'),
+    password: z
+      .string()
+      .refine((p) => PASSWORD_RULES.every((r) => r.test(p)), 'Password does not meet all the rules below'),
+    confirmPassword: z.string().min(1, 'Confirm your password'),
+    referralCode: z.string().optional(),
+  })
+  .refine((d) => d.password === d.confirmPassword, { message: 'Passwords do not match', path: ['confirmPassword'] });
 
-  fullName: z
-    .string()
-    .min(1, "Fullname is required"),
+type Form = z.input<typeof registerSchema>;
+type Field = keyof Form;
 
-  phoneNumber: z
-    .string()
-    .min(10, "Phone number is less than 10 digits")
-    .max(11,"Phone number is greater than 11 digits")
-    .regex(/^\d+$/, "Phone number must contain only digits"),
+const EMPTY: Form = { firstName: '', lastName: '', phoneNumber: '', email: '', password: '', confirmPassword: '', referralCode: '' };
 
-  email: z.email("Invalid email address"),
-    
-  referralCode: z.string().optional(),
-
-  password: z
-    .string()
-    .min(8, "Password must be at least 8 characters")
-    .regex(/[A-Z]/, "Password must contain at least one uppercase letter")
-    .regex(/[a-z]/, "Password must contain at least one lowercase letter")
-    .regex(/[0-9]/, "Password must contain at least one number")
-    .regex(/[^A-Za-z0-9]/, "Password must contain at least one special character")
-    .meta({ description: "Password must be strong and secure" }),
-
-  confirmPassword: z
-    .string()
-    .min(1, "Please confirm your password"),
-})
-.refine((data) => data.password === data.confirmPassword, {
-  message: "Passwords do not match",
-  path: ["confirmPassword"],
-});
-
-type RegisterFormValues = z.infer<typeof registerSchema>
+function PasswordRules({ password }: { password: string }) {
+  return (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
+      {PASSWORD_RULES.map((rule) => {
+        const ok = rule.test(password);
+        return (
+          <View
+            key={rule.label}
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 4,
+              paddingHorizontal: 10,
+              paddingVertical: 5,
+              borderRadius: 999,
+              backgroundColor: ok ? 'rgba(34,197,94,0.12)' : '#161A21',
+              borderWidth: 1,
+              borderColor: ok ? 'rgba(34,197,94,0.35)' : '#2A303B',
+            }}
+          >
+            <Ionicons name={ok ? 'checkmark-circle' : 'ellipse-outline'} size={13} color={ok ? '#22C55E' : '#5E6676'} />
+            <Text style={{ fontFamily: 'Montserrat-Medium', fontSize: 12, color: ok ? '#86EFAC' : '#8A93A3' }}>{rule.label}</Text>
+          </View>
+        );
+      })}
+    </View>
+  );
+}
 
 export default function Register() {
+  const { isLoading, setLoading } = useLoaderStore();
+  const [form, setForm] = useState<Form>(EMPTY);
+  const [errors, setErrors] = useState<Partial<Record<Field, string>>>({});
+  const refs = {
+    lastName: useRef<AuthFieldRef>(null),
+    phoneNumber: useRef<AuthFieldRef>(null),
+    email: useRef<AuthFieldRef>(null),
+    password: useRef<AuthFieldRef>(null),
+    confirmPassword: useRef<AuthFieldRef>(null),
+    referralCode: useRef<AuthFieldRef>(null),
+  };
 
-  // const [form, setForm] = useState({
-  //   fullName: '',
-  //   phoneNumber: '',
-  //   pin: '',
-  //   confirmPin: '',
-  // });
-  const { isLoading, setLoading } = useLoaderStore()
-
-  const [form, setForm] = useState({
-    phoneNumber: '',
-    fullName: '',
-    email: '',
-    password: '',
-    confirmPassword: '',
-    referralCode: ''
-  })
-
-  const bottom = useSafeAreaInsets().bottom;
+  const set = (field: Field) => (value: string) => {
+    setForm((f) => ({ ...f, [field]: value }));
+    if (errors[field]) setErrors((e) => ({ ...e, [field]: undefined }));
+  };
 
   const handleContinue = async () => {
-
-    if (isLoading) return
-
-    const result = registerSchema.safeParse(form)
-
+    if (isLoading) return;
+    const result = registerSchema.safeParse(form);
     if (!result.success) {
-      const firstIssue = result.error.issues[0];
-      // const field = firstIssue.path[0] as keyof RegisterFormValues;
-
-      return Toast.show({
-        type: 'info',
-        text1: firstIssue.message,
-        text2: "Please check your inputs.",
-      });
+      setErrors(fieldErrors(result.error.issues));
+      return;
     }
+    setErrors({});
 
-    const removeFirstZero = form.phoneNumber.startsWith("0") ? form.phoneNumber.slice(1) : form.phoneNumber;
-    const phone = `+234${removeFirstZero}`;
-
-    const removePlusSign = phone.replace("+", "");
+    const local = form.phoneNumber.trim();
+    const phone = `234${local.startsWith('0') ? local.slice(1) : local}`;
 
     try {
-
-      setLoading(true)
-      
-      const data ={
-        country_of_residence: "nigeria",
-        phone_number: removePlusSign,
-        email: form.email,
-        full_name: form.fullName,
+      setLoading(true);
+      const res = await axiosClient.post('/auth/register', {
+        country_of_residence: 'nigeria',
+        phone_number: phone,
+        email: form.email.trim().toLowerCase(),
+        full_name: `${form.firstName.trim()} ${form.lastName.trim()}`,
         password: form.password,
         confirm_password: form.confirmPassword,
-        referral_code: form.referralCode
-      }
-
-      const result = await axiosClient.post("/auth/register", data)
-
-      router.push({
-        pathname: "/(onboarding)/RegisterOTP",
-        params: {
-          user: JSON.stringify({
-            phone: result.data?.user?.phoneNumber || removePlusSign,
-          }),
-        },
+        referral_code: form.referralCode?.trim(),
       });
 
-      setForm({
-        phoneNumber: '',
-        fullName: '',
-        email: '',
-        password: '',
-        confirmPassword: '',
-        referralCode: ''
-      })
+      router.push({
+        pathname: '/(onboarding)/RegisterOTP',
+        params: { user: JSON.stringify({ phone: res.data?.user?.phoneNumber || phone }) },
+      });
+      setForm(EMPTY);
     } catch (error: unknown) {
       const message = getApiErrorMessage(error);
       const status = getApiErrorStatus(error);
-
-      Toast.show({
-        type: 'error',
-        text1: message,
-      });
-
-      if (
-        status === 409 &&
-        message === "Account exists but not verified. Please login to complete verification"
-      ) {
-        setTimeout(() => {
-          router.replace("/(onboarding)/LogIn")
-        }, 7000);
+      Toast.show({ type: 'error', text1: message });
+      if (status === 409 && message === 'Account exists but not verified. Please login to complete verification') {
+        setTimeout(() => router.replace('/(onboarding)/LogIn'), 4000);
       }
-
     } finally {
-      setLoading(false)
-    } 
+      setLoading(false);
+    }
   };
 
   return (
-    <SafeAreaProvider>
-      <SafeAreaView className='flex-1' edges={['left', 'right']}>
-        <ImageBackground source={images.splash} resizeMode="cover" className='flex-1 justify-center bg-charcoal'>
-   
-          <Header title="Create Account" onpress={() => router.back()} />
+    <AuthScreen
+      title="Create your account"
+      subtitle="Join Pluser Games in under a minute. We'll email you a code to confirm it's you."
+      footer={<AuthFooterLink question="Already have an account?" action="Log in" onPress={() => router.replace('/(onboarding)/LogIn')} />}
+    >
+      <View style={{ flexDirection: 'row', gap: 12 }}>
+        <AuthField
+          containerClassName="flex-1"
+          label="First name"
+          placeholder="Ada"
+          value={form.firstName}
+          onChangeText={set('firstName')}
+          error={errors.firstName}
+          autoCapitalize="words"
+          autoComplete="given-name"
+          textContentType="givenName"
+          returnKeyType="next"
+          onSubmitEditing={() => refs.lastName.current?.focus()}
+          submitBehavior="submit"
+        />
+        <AuthField
+          ref={refs.lastName}
+          containerClassName="flex-1"
+          label="Last name"
+          placeholder="Okafor"
+          value={form.lastName}
+          onChangeText={set('lastName')}
+          error={errors.lastName}
+          autoCapitalize="words"
+          autoComplete="family-name"
+          textContentType="familyName"
+          returnKeyType="next"
+          onSubmitEditing={() => refs.phoneNumber.current?.focus()}
+          submitBehavior="submit"
+        />
+      </View>
 
-          <KeyboardAvoidingView
-            behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-            keyboardVerticalOffset={Platform.OS === 'ios' ? 30 : 0}
-            className="flex-1"
-          >
-            <ScrollView
-              contentContainerStyle={{ flexGrow: 1, justifyContent: 'center' }}
-              className="p-4"
-              keyboardShouldPersistTaps="handled"
-            >
+      <AuthField
+        ref={refs.phoneNumber}
+        containerClassName="mt-4"
+        label="Phone number"
+        prefix="+234"
+        placeholder="0801 234 5678"
+        value={form.phoneNumber}
+        onChangeText={(v) => set('phoneNumber')(v.replace(/[^0-9]/g, ''))}
+        error={errors.phoneNumber}
+        hint="Used for your game wallet and payouts."
+        keyboardType="number-pad"
+        autoComplete="tel"
+        textContentType="telephoneNumber"
+        maxLength={11}
+        returnKeyType="next"
+        onSubmitEditing={() => refs.email.current?.focus()}
+        submitBehavior="submit"
+      />
 
-              {/* Form Card */}
-              <View className="bg-charcoal-light rounded-3xl p-6" style={{ marginBottom: bottom + 16 }}>
+      <AuthField
+        ref={refs.email}
+        containerClassName="mt-4"
+        label="Email"
+        icon="mail-outline"
+        placeholder="name@email.com"
+        value={form.email}
+        onChangeText={set('email')}
+        error={errors.email}
+        keyboardType="email-address"
+        autoCapitalize="none"
+        autoCorrect={false}
+        autoComplete="email"
+        textContentType="emailAddress"
+        returnKeyType="next"
+        onSubmitEditing={() => refs.password.current?.focus()}
+        submitBehavior="submit"
+      />
 
-                <FormField title="Enter Full Name" value={form.fullName} placeholder="Enter here" handleChangeText={(e: any) => setForm({ ...form, fullName: e })} />
-                <FormField title="Enter Phone Number" value={form.phoneNumber} placeholder="Enter here" handleChangeText={(e: any) => setForm({ ...form, phoneNumber: e })} otherStyles="mt-4" keyboardType='numeric' />
-                {/* <FormField title="Create Pin" value={form.pin} placeholder="Enter here" handleChangeText={(e: any) => setForm({ ...form, pin: e })} otherStyles="mt-4" keyboardType='numeric'/>
-                <FormField title="Confirm Pin" value={form.confirmPin} placeholder="Enter here" handleChangeText={(e: any) => setForm({ ...form, confirmPin: e })} otherStyles="mt-4" keyboardType='numeric'/> */}
-                <FormField title="Email" value={form.email} placeholder="Email" handleChangeText={(e: any) => setForm({ ...form, email: e })} otherStyles="mt-4" keyboardType="email-address" labelStyle='text-white'/>
+      <View className="mt-4">
+        <AuthField
+          ref={refs.password}
+          label="Password"
+          icon="lock-closed-outline"
+          placeholder="Create a password"
+          secure
+          value={form.password}
+          onChangeText={set('password')}
+          error={errors.password}
+          autoCapitalize="none"
+          autoCorrect={false}
+          autoComplete="new-password"
+          textContentType="newPassword"
+          returnKeyType="next"
+          onSubmitEditing={() => refs.confirmPassword.current?.focus()}
+          submitBehavior="submit"
+        />
+        <PasswordRules password={form.password} />
+      </View>
 
-                <FormField title="Password" value={form.password} placeholder="Create Password" handleChangeText={(e: any) => setForm({ ...form, password: e })} otherStyles="mt-4" labelStyle='text-white'/>
-                <FormField title="Confirm Password" value={form.confirmPassword} placeholder="Confirm Password" handleChangeText={(e: any) => setForm({ ...form, confirmPassword: e })} otherStyles="mt-4" labelStyle='text-white'/>
-                <FormField title="Referral Code" value={form.referralCode} placeholder="Referral Code" handleChangeText={(e: any) => setForm({ ...form, referralCode: e })} otherStyles="mt-4" labelStyle='text-white'/>
+      <AuthField
+        ref={refs.confirmPassword}
+        containerClassName="mt-4"
+        label="Confirm password"
+        icon="lock-closed-outline"
+        placeholder="Type it again"
+        secure
+        value={form.confirmPassword}
+        onChangeText={set('confirmPassword')}
+        error={errors.confirmPassword}
+        autoCapitalize="none"
+        autoCorrect={false}
+        autoComplete="new-password"
+        textContentType="newPassword"
+        returnKeyType="next"
+        onSubmitEditing={() => refs.referralCode.current?.focus()}
+        submitBehavior="submit"
+      />
 
-                {/* Login Link */}
-                <View className="flex-row my-4">
-                  <Text className="text-white text-mmedium text-sm">
-                    Already Have an account?{' '}
-                  </Text>
-                  <TouchableOpacity onPress={() => router.push('/(onboarding)/LogIn')}>
-                    <Text className="text-white text-sm font-msbold">Login</Text>
-                  </TouchableOpacity>
-                </View>
+      <AuthField
+        ref={refs.referralCode}
+        containerClassName="mt-4"
+        label="Referral code"
+        optional
+        icon="gift-outline"
+        placeholder="Have a friend's code?"
+        value={form.referralCode}
+        onChangeText={set('referralCode')}
+        autoCapitalize="characters"
+        autoCorrect={false}
+        returnKeyType="done"
+        onSubmitEditing={handleContinue}
+      />
 
-                <CustomButton title="Continue" handlePress={handleContinue} containerStyles="w-[70%] rounded-lg mt-4 mx-auto" textStyles='text-white'/>
-
-              </View>
-            </ScrollView>
-          </KeyboardAvoidingView>
-
-        </ImageBackground>
-      </SafeAreaView>
-      <StatusBar style="light" />
-    </SafeAreaProvider>
+      <View className="mt-6">
+        <AuthButton title="Create account" onPress={handleContinue} loading={isLoading} />
+      </View>
+    </AuthScreen>
   );
 }

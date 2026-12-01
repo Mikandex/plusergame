@@ -47,6 +47,33 @@ const otpStyles = StyleSheet.create({
   },
 });
 
+// Dark boxes for the code entry inside the sign-in card. Six 40pt boxes fit a
+// 360pt-wide phone inside the card and panel padding.
+const authOtpStyles = StyleSheet.create({
+  container: { width: "100%", flexDirection: "row", justifyContent: "space-between" },
+  pinCodeContainer: {
+    width: 40,
+    height: 50,
+    borderRadius: 12,
+    borderWidth: 1.5,
+    borderColor: "#2A303B",
+    backgroundColor: "#0F1115",
+  },
+  pinCodeText: { color: "#FFFFFF", fontSize: 22, fontFamily: "Montserrat-Bold" },
+  focusStick: { backgroundColor: "#D4AF37" },
+  activePinCodeContainer: { borderColor: "#D4AF37" },
+  filledPinCodeContainer: { borderColor: "#4B5363" },
+});
+
+export const authOtpTheme = {
+  containerStyle: authOtpStyles.container,
+  pinCodeContainerStyle: authOtpStyles.pinCodeContainer,
+  pinCodeTextStyle: authOtpStyles.pinCodeText,
+  focusStickStyle: authOtpStyles.focusStick,
+  focusedPinCodeContainerStyle: authOtpStyles.activePinCodeContainer,
+  filledPinCodeContainerStyle: authOtpStyles.filledPinCodeContainer,
+};
+
 export const otpInputTheme = {
   containerStyle: otpStyles.container,
   pinCodeContainerStyle: otpStyles.pinCodeContainer,

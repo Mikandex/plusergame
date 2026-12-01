@@ -1,46 +1,28 @@
-import CustomButton from '@/components/CustomButton';
-import FormField from '@/components/FormField';
-import Header from '@/components/Header';
-import { images } from '@/constants';
+import AuthField, { type AuthFieldRef } from '@/components/auth/AuthField';
+import AuthScreen, { AuthButton, AuthFooterLink, fieldErrors } from '@/components/auth/AuthScreen';
+import CountDown from '@/components/CountDown';
+import { authOtpTheme, OTP_LENGTH } from '@/constants/otp';
 import { axiosClient } from '@/globalApi';
 import { useAuthStore } from '@/store/AuthStore';
 import { useLoaderStore } from '@/store/loaderStore';
-import { router } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
-import React, { useState } from 'react';
-import {
-  View,
-  Text,
-  TouchableOpacity,
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
-  ImageBackground,
-} from 'react-native';
-import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import Toast from 'react-native-toast-message';
-import z from 'zod';
-import AsyncStorage from "@react-native-async-storage/async-storage";
-import * as SecureStore from "expo-secure-store";
 import { useProfileStore } from '@/store/ProfileStore';
 import { getApiErrorMessage, isUnverifiedAccountMessage } from '@/utils/apiErrorMessage';
-import { OTP_LENGTH, otpInputTheme } from '@/constants/otp';
-import CountDown from '@/components/CountDown';
-import { FontAwesome5 } from '@expo/vector-icons';
-import { OtpInput } from 'react-native-otp-entry';
 import { identifierSchema, identifierToPayload, type IdentifierPayload, IDENTIFIER_LABEL, IDENTIFIER_PLACEHOLDER } from '@/utils/identifier';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { router } from 'expo-router';
+import * as SecureStore from 'expo-secure-store';
+import React, { useRef, useState } from 'react';
+import { Pressable, Text, View } from 'react-native';
+import { OtpInput } from 'react-native-otp-entry';
+import Toast from 'react-native-toast-message';
+import z from 'zod';
 
 const loginSchema = z
 .object({
   identifier: identifierSchema,
-  password: z.string(),
-}).refine(
-    (data) => data.password.length >= 8,
-    {
-      message: "Password must be at least 8 characters long",
-      path: ['password'],
-    }
-);
+  password: z.string().min(1, 'Enter your password'),
+});
 
 export default function LogIn() {
 
@@ -53,6 +35,8 @@ export default function LogIn() {
     identifier: '',
     password: ''
   })
+  const [errors, setErrors] = useState<{ identifier?: string; password?: string }>({});
+  const passwordRef = useRef<AuthFieldRef>(null);
   const [needsVerification, setNeedsVerification] = useState(false);
   const [verificationTarget, setVerificationTarget] = useState<IdentifierPayload | null>(null);
   const [otp, setOtp] = useState('');
@@ -63,7 +47,6 @@ export default function LogIn() {
     const login = useAuthStore((state) => state.login);
   const setProfile = useProfileStore((state) => state.setProfile);
 
-  const bottom = useSafeAreaInsets().bottom;
 
   const openVerification = (target: IdentifierPayload, message?: string) => {
     setVerificationTarget(target);
@@ -167,14 +150,10 @@ export default function LogIn() {
     
 
     if (!result.success) {
-      const firstIssue = result.error.issues[0];
-
-      return Toast.show({
-        type: 'info',
-        text1: firstIssue.message,
-        text2: "Please check your inputs",
-      });
+      setErrors(fieldErrors(result.error.issues));
+      return;
     }
+    setErrors({});
 
     const target = identifierToPayload(form.identifier);
     const payload = { ...target, password: form.password }
@@ -230,107 +209,99 @@ export default function LogIn() {
     } 
   }
 
+  const setField = (field: 'identifier' | 'password') => (value: string) => {
+    setForm((f) => ({ ...f, [field]: value }));
+    if (errors[field]) setErrors((e) => ({ ...e, [field]: undefined }));
+  };
+
   return (
-    <SafeAreaProvider>
-      <SafeAreaView className='flex-1' edges={['left', 'right']}>
-        <ImageBackground source={images.splash} resizeMode="cover" className='flex-1 justify-center bg-charcoal'>
-   
-          <Header title="Log In" onpress={() => router.back()} />
+    <AuthScreen
+      title="Welcome back"
+      subtitle="Log in to keep playing and check your winnings."
+      footer={<AuthFooterLink question="New to Pluser Games?" action="Create an account" onPress={() => router.replace('/(onboarding)/Register')} />}
+    >
+      <AuthField
+        label={IDENTIFIER_LABEL}
+        icon="mail-outline"
+        placeholder={IDENTIFIER_PLACEHOLDER}
+        value={form.identifier}
+        onChangeText={setField('identifier')}
+        error={errors.identifier}
+        keyboardType="email-address"
+        autoCapitalize="none"
+        autoCorrect={false}
+        autoComplete="email"
+        textContentType="username"
+        returnKeyType="next"
+        onSubmitEditing={() => passwordRef.current?.focus()}
+        submitBehavior="submit"
+      />
 
-          <KeyboardAvoidingView
-            behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-            keyboardVerticalOffset={Platform.OS === 'ios' ? 30 : 0}
-            className="flex-1"
-          >
-            <ScrollView
-              contentContainerStyle={{ flexGrow: 1, justifyContent: 'center' }}
-              className="p-4"
-              keyboardShouldPersistTaps="handled"
-            >
+      <AuthField
+        ref={passwordRef}
+        containerClassName="mt-4"
+        label="Password"
+        icon="lock-closed-outline"
+        placeholder="Your password"
+        secure
+        value={form.password}
+        onChangeText={setField('password')}
+        error={errors.password}
+        autoCapitalize="none"
+        autoCorrect={false}
+        autoComplete="current-password"
+        textContentType="password"
+        returnKeyType="go"
+        onSubmitEditing={handleContinue}
+      />
 
-              {/* Form Card */}
-              <View className="bg-charcoal-light rounded-3xl p-6" style={{ marginBottom: bottom + 16 }}>
+      <Pressable onPress={() => router.push('/(onboarding)/ForgotPassword')} hitSlop={8} style={{ alignSelf: 'flex-end', marginTop: 12 }}>
+        <Text style={{ fontFamily: 'Montserrat-SemiBold', fontSize: 14, color: '#D4AF37' }}>Forgot password?</Text>
+      </Pressable>
 
-                <FormField title={IDENTIFIER_LABEL} value={form.identifier} placeholder={IDENTIFIER_PLACEHOLDER} handleChangeText={(e: any) => setForm({ ...form, identifier: e })} keyboardType='email-address' autoCapitalize='none' autoCorrect={false} />
-                {/* <FormField title="Enter Pin" value={form.pin} placeholder="Enter here" handleChangeText={(e: any) => setForm({ ...form, pin: e })} otherStyles="mt-4" keyboardType='numeric'/> */}
-
-                <FormField title="Password" value={form.password} placeholder="Password" handleChangeText={(e: any) => setForm({ ...form, password: e })} otherStyles="mt-4" labelStyle='text-white'/>
-
-                {/* Login Link */}
-                <View className="flex-row mt-4">
-                  <Text className="text-white text-mmedium text-sm">
-                    Don't have an account?{' '}
-                  </Text>
-                  <TouchableOpacity onPress={() => router.push('/(onboarding)/Register')}>
-                    <Text className="text-white text-sm font-msbold">Register</Text>
-                  </TouchableOpacity>
-                </View>
-
-                <View className="flex-row my-3">
-                  <TouchableOpacity onPress={() => router.push('/(onboarding)/ForgotPassword')}>
-                    <Text className="text-white text-sm font-msbold">Forgot Password</Text>
-                  </TouchableOpacity>
-                </View>
-
-                {!needsVerification && identifierSchema.safeParse(form.identifier).success ? (
-                  <TouchableOpacity
-                    onPress={() => openVerification(identifierToPayload(form.identifier))}
-                    className="my-2"
-                  >
-                    <Text className="text-yellow text-sm font-msbold text-center">
-                      Account not verified? Enter verification code
-                    </Text>
-                  </TouchableOpacity>
-                ) : null}
-
-                {needsVerification ? (
-                  <View className="mt-4 pt-4 border-t border-charcoal">
-                    <Text className="text-base text-center text-white font-mmedium">
-                      Enter the 6-digit verification code sent to your {verificationTarget && 'email' in verificationTarget ? 'email' : 'phone'}
-                    </Text>
-                    <View className="mt-5">
-                      <OtpInput
-                        key={otpKey}
-                        numberOfDigits={OTP_LENGTH}
-                        onTextChange={setOtp}
-                        theme={otpInputTheme}
-                      />
-                      <View className="my-4 flex-row items-center gap-1">
-                        {resendLoading ? (
-                          <FontAwesome5 name="circle-notch" size={20} color="#FF6600" />
-                        ) : !resend ? (
-                          <View className="flex-row items-center mx-auto gap-1">
-                            <Text className="text-base text-yellow font-mregular">
-                              Resend OTP in
-                            </Text>
-                            <CountDown initialSeconds={90} onFinish={() => setResend(true)} />
-                          </View>
-                        ) : null}
-                        {resend && !resendLoading ? (
-                          <TouchableOpacity onPress={handleResendOtp} className="my-2 mx-auto">
-                            <Text className="text-base text-yellow font-mbold">Resend OTP</Text>
-                          </TouchableOpacity>
-                        ) : null}
-                      </View>
-                    </View>
-                    <CustomButton
-                      title="Verify Account"
-                      handlePress={handleVerifyOtp}
-                      containerStyles="w-[70%] rounded-lg mt-2 mx-auto"
-                      textStyles="text-white"
-                    />
-                  </View>
-                ) : null}
-
-                <CustomButton title="Log In" handlePress={handleContinue} containerStyles="w-[70%] rounded-lg mt-4 mx-auto" textStyles='text-white'/>
-
+      {needsVerification ? (
+        <View style={{ marginTop: 20, padding: 14, borderRadius: 16, backgroundColor: '#161A21', borderWidth: 1, borderColor: '#2A303B' }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <Ionicons name="shield-checkmark-outline" size={20} color="#D4AF37" />
+            <Text style={{ fontFamily: 'Montserrat-Bold', fontSize: 16, color: '#fff' }}>Verify your account</Text>
+          </View>
+          <Text style={{ marginTop: 6, fontFamily: 'Montserrat-Regular', fontSize: 13.5, lineHeight: 20, color: '#9CA3AF' }}>
+            Enter the 6-digit code sent to your {verificationTarget && 'email' in verificationTarget ? 'email' : 'phone'}.
+          </Text>
+          <View style={{ marginTop: 14 }}>
+            <OtpInput key={otpKey} numberOfDigits={OTP_LENGTH} onTextChange={setOtp} theme={authOtpTheme} />
+          </View>
+          <View style={{ marginVertical: 14, alignItems: 'center' }}>
+            {resendLoading ? (
+              <Text style={{ fontFamily: 'Montserrat-Medium', fontSize: 14, color: '#9CA3AF' }}>Sending a new code…</Text>
+            ) : !resend ? (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                <Text style={{ fontFamily: 'Montserrat-Regular', fontSize: 14, color: '#9CA3AF' }}>Resend code in</Text>
+                <CountDown initialSeconds={90} onFinish={() => setResend(true)} />
               </View>
-            </ScrollView>
-          </KeyboardAvoidingView>
+            ) : (
+              <Pressable onPress={handleResendOtp} hitSlop={8}>
+                <Text style={{ fontFamily: 'Montserrat-Bold', fontSize: 14, color: '#D4AF37' }}>Resend code</Text>
+              </Pressable>
+            )}
+          </View>
+          <AuthButton title="Verify account" onPress={handleVerifyOtp} loading={isLoading} />
+        </View>
+      ) : null}
 
-        </ImageBackground>
-      </SafeAreaView>
-      <StatusBar style="light" />
-    </SafeAreaProvider>
+      {!needsVerification ? (
+        <View style={{ marginTop: 24 }}>
+          <AuthButton title="Log in" onPress={handleContinue} loading={isLoading} />
+        </View>
+      ) : null}
+
+      {!needsVerification && identifierSchema.safeParse(form.identifier).success ? (
+        <Pressable onPress={() => openVerification(identifierToPayload(form.identifier))} hitSlop={8} style={{ marginTop: 16, alignSelf: 'center' }}>
+          <Text style={{ fontFamily: 'Montserrat-Medium', fontSize: 13.5, color: '#9CA3AF' }}>
+            Have a verification code? <Text style={{ fontFamily: 'Montserrat-Bold', color: '#D4AF37' }}>Enter it</Text>
+          </Text>
+        </Pressable>
+      ) : null}
+    </AuthScreen>
   );
 }
