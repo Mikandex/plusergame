@@ -2,6 +2,7 @@ import { Image, Text, TouchableOpacity, View } from 'react-native'
 import { LinearGradient } from 'expo-linear-gradient'
 import { router } from 'expo-router'
 import { useAuthStore } from '@/store/AuthStore'
+import { openGame } from '@/utils/openGame'
 import type { VirtualGame } from '@/data/virtualGames'
 
 export const GAME_TILE_WIDTH = 148
@@ -31,7 +32,7 @@ export default function GameTile({ item, index }: { item: VirtualGame; index: nu
           </Text>
           <TouchableOpacity
             activeOpacity={0.9}
-            onPress={() => router.push((isAuthenticated ? item.route : '/(onboarding)/LogIn') as never)}
+            onPress={() => (isAuthenticated ? openGame(item.route) : router.push('/(onboarding)/LogIn' as never))}
             className="bg-red self-start py-1.5 px-3 rounded-lg mt-2"
           >
             <Text className="text-white text-xs font-msbold">Play</Text>

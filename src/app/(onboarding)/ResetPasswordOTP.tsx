@@ -1,36 +1,18 @@
-import CountDown from '@/components/CountDown';
-import CustomButton from '@/components/CustomButton';
-import Header from '@/components/Header';
-import { images } from '@/constants';
+import AuthScreen, { AuthButton, AuthFooterLink } from '@/components/auth/AuthScreen';
+import CodeEntry, { maskDestination } from '@/components/auth/CodeEntry';
+import { OTP_LENGTH } from '@/constants/otp';
 import { axiosClient } from '@/globalApi';
-import { FontAwesome5 } from '@expo/vector-icons';
-import { router, useLocalSearchParams } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
-import React, { useMemo, useState } from 'react';
-import {
-  View,
-  Text,
-  TouchableOpacity,
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
-  ImageBackground,
-  StyleSheet,
-} from 'react-native';
-import { OtpInput } from 'react-native-otp-entry';
-import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLoaderStore } from '@/store/loaderStore';
-import Toast from 'react-native-toast-message';
+import { getApiErrorMessage } from '@/utils/apiErrorMessage';
 import type { IdentifierPayload } from '@/utils/identifier';
-
-const OTP_LENGTH = 6;
+import { router, useLocalSearchParams } from 'expo-router';
+import React, { useMemo, useState } from 'react';
+import { Text, View } from 'react-native';
+import Toast from 'react-native-toast-message';
 
 export default function ResetPasswordOTP() {
+  const { isLoading, setLoading } = useLoaderStore();
 
-  const bottom = useSafeAreaInsets().bottom;
-   const { isLoading, setLoading } = useLoaderStore()
-
-  const [otp, setOtp] = useState('')
   // { email } or { phone_number }, passed from the Forgot Password screen
   const { target } = useLocalSearchParams<{ target?: string }>();
   const resetTarget = useMemo<IdentifierPayload | null>(() => {
@@ -40,209 +22,68 @@ export default function ResetPasswordOTP() {
       return null;
     }
   }, [target]);
+  const isEmail = Boolean(resetTarget && 'email' in resetTarget);
+  const destination = resetTarget ? ('email' in resetTarget ? resetTarget.email : resetTarget.phone_number) : '';
 
-  const [resendLoading, setResendLoading] = useState(false)
-  const [resend, setResend] = useState(false)
-  const [emailKey, setEmailKey] = useState(0);
+  const [otp, setOtp] = useState('');
+  const [error, setError] = useState<string | undefined>();
 
-  const handleContinue = async () => {
-    
-    if (isLoading) return
-
+  const verify = async (code = otp) => {
+    if (isLoading) return;
     if (!resetTarget) {
-        return Toast.show({
-            type: 'error',
-            text1: "Start again from Forgot Password",
-        });
+      Toast.show({ type: 'error', text1: 'Start again from Forgot Password.' });
+      return;
     }
-
-    if(!otp){
-        return Toast.show({
-            type: 'info',
-            text1: "OTP fields can't be empty",
-            text2: "Please check your inputs.",
-        });
+    if (code.length < OTP_LENGTH) {
+      setError(`Enter all ${OTP_LENGTH} digits`);
+      return;
     }
-
-    if (otp.length < OTP_LENGTH) {
-        return Toast.show({
-            type: 'info',
-            text1: `OTP needs ${OTP_LENGTH} numbers`,
-            text2: "Please check your inputs.",
-        });
-    }
+    setError(undefined);
 
     try {
-      
-      setLoading(true)
-
-      const data = {
-        ...resetTarget,
-        verification_code: otp
-      }
-
-      const result = await axiosClient.post("/auth/verify-reset-password-otp", data)
-
-      console.log("otp-result", result.data)
-
-      router.replace({
-        pathname: "/(onboarding)/NewResetPassword",
-        params: { token: result.data.reset_token }
-      })
-
-    } catch (error: any) {
-      Toast.show({
-        type: 'error',
-        text1: error.response?.data?.message || error.response?.data?.error?.message || "Something went wrong.",
-      });
+      setLoading(true);
+      const result = await axiosClient.post('/auth/verify-reset-password-otp', { ...resetTarget, verification_code: code });
+      router.replace({ pathname: '/(onboarding)/NewResetPassword', params: { token: result.data.reset_token } });
+    } catch (err: unknown) {
+      setError(getApiErrorMessage(err));
     } finally {
-      setLoading(false)
+      setLoading(false);
     }
+  };
 
-  }
-
-  const resendOtp = async () => {
-
-    if (!resetTarget) return
-
-    setResendLoading(true)
-
+  const resend = async () => {
+    if (!resetTarget) return false;
     try {
-      const result = await axiosClient.post("/auth/forgot-password", resetTarget)
-
-      console.log(result.data)
-
-      Toast.show({
-        type: 'success',
-        text1: result.data.message,
-      });
-
-    } catch (error: any) {
-      Toast.show({
-        type: 'error',
-        text1: error.response?.data?.message || error.response?.data?.error?.message || "Failed to resend OTP.",
-      });
-      console.log(error.response?.data?.message)
-    } finally {
-      setResendLoading(false)
+      const result = await axiosClient.post('/auth/forgot-password', resetTarget);
+      Toast.show({ type: 'success', text1: result.data?.message || 'A new code is on its way.' });
+      return true;
+    } catch (err: unknown) {
+      Toast.show({ type: 'error', text1: getApiErrorMessage(err, 'Could not send a new code.') });
+      return false;
     }
-
-  }
+  };
 
   return (
-    <SafeAreaProvider>
-      <SafeAreaView className='flex-1' edges={['left', 'right']}>
-        <ImageBackground source={images.splash} resizeMode="cover" className='flex-1 justify-center bg-charcoal'>
-   
-          <Header title="Enter OTP" onpress={() => router.back()} />
-
-          <KeyboardAvoidingView
-            behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-            keyboardVerticalOffset={Platform.OS === 'ios' ? 30 : 0}
-            className="flex-1"
-          >
-            <ScrollView
-              contentContainerStyle={{ flexGrow: 1, justifyContent: 'center' }}
-              className="p-4"
-              keyboardShouldPersistTaps="handled"
-            >
-
-              {/* Form Card */}
-              <View className="bg-charcoal-light rounded-3xl p-6" style={{ marginBottom: bottom + 16 }}>
-
-                <Text className="text-base text-center text-white mt-1 font-mmedium">Enter the 6 digits OTP code sent to your {resetTarget && 'email' in resetTarget ? 'email' : 'phone number'}</Text>
-                <View className='mt-7'>
-                    <OtpInput
-                        key={emailKey}
-                        numberOfDigits={OTP_LENGTH}
-                        onTextChange={(code) => setOtp(code)}
-                        theme={{
-                            containerStyle: styles.container,
-                            pinCodeContainerStyle: styles.pinCodeContainer,
-                            pinCodeTextStyle: styles.pinCodeText,
-                            focusStickStyle: styles.focusStick,
-                            focusedPinCodeContainerStyle: styles.activePinCodeContainer,
-                            placeholderTextStyle: styles.placeholderText,
-                            filledPinCodeContainerStyle: styles.filledPinCodeContainer,
-                            disabledPinCodeContainerStyle: styles.disabledPinCodeContainer,
-                        }}
-                    />
-                    <View className="my-4 flex-row items-center gap-1">
-                        {resendLoading ? ( 
-                            <FontAwesome5 name="circle-notch" size={20} color="#FF6600" className='animate-spin'/>
-                        ) : !resend ? (
-                        <View className='flex-row items-center mx-auto gap-1'>
-                            <Text className="text-base text-yellow font-mregular">Resend OTP in</Text>
-                            <CountDown
-                                initialSeconds={90}
-                                onFinish={() => setResend(true)}
-                            />
-                        </View>
-                        
-                        ) : ""}
-                        {(resend && !resendLoading) &&
-                        <TouchableOpacity onPress={resendOtp} className='my-2 mx-auto'>
-                            <Text className='text-base text-yellow font-mbold'>Resend OTP</Text>
-                        </TouchableOpacity>
-                        }
-                    </View>
-                </View>
-
-                <CustomButton title="Verify" handlePress={handleContinue} containerStyles="w-[70%] rounded-lg mt-4 mx-auto" textStyles='text-white'/>
-
-              </View>
-            </ScrollView>
-          </KeyboardAvoidingView>
-
-        </ImageBackground>
-      </SafeAreaView>
-      <StatusBar style="light" />
-    </SafeAreaProvider>
+    <AuthScreen
+      title={isEmail ? 'Check your email' : 'Check your messages'}
+      subtitle="Enter the code to set a new password."
+      footer={<AuthFooterLink question={isEmail ? 'Wrong email?' : 'Wrong number?'} action="Change it" onPress={() => router.back()} />}
+    >
+      <CodeEntry
+        sentTo={maskDestination(destination) || undefined}
+        onChange={(code) => {
+          setOtp(code);
+          if (error) setError(undefined);
+        }}
+        onComplete={(code) => verify(code)}
+        onResend={resend}
+      />
+      {error ? (
+        <Text style={{ marginTop: 12, textAlign: 'center', fontFamily: 'Montserrat-Medium', fontSize: 13, color: '#F87171' }}>{error}</Text>
+      ) : null}
+      <View style={{ marginTop: 20 }}>
+        <AuthButton title="Continue" onPress={() => verify()} loading={isLoading} />
+      </View>
+    </AuthScreen>
   );
 }
-
-
-const styles = StyleSheet.create({
-  container: {
-    backgroundColor: 'transparent',
-    width: "100%",
-    flexDirection: 'row',
-    justifyContent: 'center',
-    alignItems: 'center',
-    gap: 16,
-    marginTop: 8
-  },
-  pinCodeContainer: {
-    backgroundColor: "#9CA3AF",
-    borderColor: "#9CA3AF",
-    borderWidth: 1,
-    borderRadius: 6,
-    width: 45,
-    height: 45,
-    color: "#0F1115",
-    fontSize: 16,
-    textAlign: "center"
-  },
-  pinCodeText: {
-    color: '#0F1115',
-    fontSize: 18,
-    fontWeight: 'bold',
-  },
-  focusStick: {
-    backgroundColor: '#9A2121',
-  },
-  activePinCodeContainer: {
-    borderColor: '#9A2121',
-    borderWidth: 1,
-  },
-  placeholderText: {
-    color: '#9CA3AF',
-  },
-  filledPinCodeContainer: {
-    backgroundColor: '#9CA3AF',
-    borderColor: '#9CA3AF',
-  },
-  disabledPinCodeContainer: {
-    backgroundColor: '#9CA3AF',
-  },
-});

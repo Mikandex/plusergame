@@ -3,6 +3,7 @@ import { View, Text, ImageBackground } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import CustomButton from './CustomButton';
 import { router } from 'expo-router';
+import { openGame } from '@/utils/openGame'
 import { useAuthStore } from '@/store/AuthStore';
 
 import type { VirtualGame } from '@/data/virtualGames'
@@ -38,7 +39,7 @@ const GameCard = ({ item, index, featured = false }: { item: VirtualGame; index:
           <CustomButton
             title="Play Now"
             handlePress={() =>
-              router.push((isAuthenticated ? item.route : '/(onboarding)/LogIn') as never)
+              isAuthenticated ? openGame(item.route) : router.push('/(onboarding)/LogIn' as never)
             }
             containerStyles="self-start py-2.5 px-4 rounded-lg"
             textStyles="text-white text-sm"

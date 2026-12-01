@@ -6,6 +6,7 @@ import { Octicons } from '@expo/vector-icons'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { GAME_DETAILS, GameKey } from '@/constants/data'
 import displayCurrency from '@/utils/displayCurrency'
+import { markGameIntroSeen } from '@/utils/openGame'
 
 const StatPill = ({ label, value }: { label: string; value: string }) => (
   <View className='flex-1 bg-charcoal-light rounded-xl px-3 py-3 items-center'>
@@ -29,7 +30,10 @@ const GameDetails = () => {
   const textColor = isDark ? 'text-white' : 'text-charcoal'
 
   const handlePlay = () => {
-    router.push(`/(protected)/(routes)/${detail.route}` as any)
+    // Replace, so Back from the game goes home instead of to this page, and skip this
+    // page next time the player opens the game.
+    void markGameIntroSeen(gameKey as string)
+    router.replace(`/(protected)/(routes)/${detail.route}` as any)
   }
 
   return (
