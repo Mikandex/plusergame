@@ -155,11 +155,17 @@ const NgnBankModal = ({placeholder, header, showModal, close, selectedValue, tit
                     }        
                 </View>
             </Modal>
-            <View className='bg-charcoal-light mt-4'>
-                <Text className={`text-base text-white font-mregular pb-2`}>{title}</Text>
-                <TouchableOpacity className='border bg-gray w-full h-[46px] px-4 rounded-lg items-center gap-1 flex-row' onPress={handleShowModal}>
-                    <Text className='flex-1 text-charcoal font-mregular text-base' numberOfLines={1}>{selectedValue ? selectedValue : placeholder}</Text>
-                    <Ionicons name="chevron-down-circle-sharp" size={24} color="#0F1115" />
+            <View>
+                <Text style={{ fontFamily: 'Montserrat-SemiBold', fontSize: 13, color: '#D1D5DB', letterSpacing: 0.2, marginBottom: 8 }}>{title}</Text>
+                <TouchableOpacity
+                    activeOpacity={0.8}
+                    onPress={handleShowModal}
+                    accessibilityRole="button"
+                    style={{ height: 56, borderRadius: 14, borderWidth: 1.5, borderColor: '#2A303B', backgroundColor: '#161A21', paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 10 }}
+                >
+                    <Ionicons name="business-outline" size={20} color="#8A93A3" />
+                    <Text style={{ flex: 1, fontFamily: 'Montserrat-Medium', fontSize: 16, color: selectedValue ? '#fff' : '#5E6676' }} numberOfLines={1}>{selectedValue ? selectedValue : placeholder}</Text>
+                    <Ionicons name="chevron-down" size={20} color="#8A93A3" />
                 </TouchableOpacity>
             </View>
         </View>

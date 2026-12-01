@@ -3,7 +3,7 @@ import React, { useRef, useState } from 'react'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { router, useLocalSearchParams } from 'expo-router'
 import { WebView } from 'react-native-webview'
-import { Octicons } from '@expo/vector-icons'
+import Ionicons from '@expo/vector-icons/Ionicons'
 import getWallet from '@/utils/WalletApi'
 import { axiosClient } from '@/globalApi'
 
@@ -100,15 +100,22 @@ const DepositPaymentGatewayScreen = () => {
   }
 
   return (
-    <SafeAreaView className="h-full flex-1 bg-white">
-      <View className="flex-row justify-between gap-2 px-4 pb-4 py-2 relative">
-        <TouchableOpacity onPress={() => router.back()}>
-          <Octicons name="arrow-left" size={28} color="#0F1115" />
+    <SafeAreaView className="h-full flex-1" style={{ backgroundColor: '#0F1115' }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 10 }}>
+        <TouchableOpacity
+          onPress={() => router.back()}
+          accessibilityLabel="Go back"
+          style={{ width: 40, height: 40, borderRadius: 20, borderWidth: 1, borderColor: '#2A303B', backgroundColor: '#161A21', alignItems: 'center', justifyContent: 'center' }}
+        >
+          <Ionicons name="chevron-back" size={20} color="#fff" />
         </TouchableOpacity>
-        <Text className="text-charcoal text-center text-lg font-msbold tracking-wide">
-          Fund Wallet
-        </Text>
-        <View className="w-7" />
+        <View style={{ flex: 1 }}>
+          <Text style={{ fontFamily: 'Montserrat-Bold', fontSize: 16, color: '#fff' }}>Secure payment</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 }}>
+            <Ionicons name="lock-closed" size={11} color="#22C55E" />
+            <Text style={{ fontFamily: 'Montserrat-Medium', fontSize: 12, color: '#9CA3AF' }}>Checkout by Nomba</Text>
+          </View>
+        </View>
       </View>
 
       {currentUri ? (
@@ -133,17 +140,21 @@ const DepositPaymentGatewayScreen = () => {
         />
       ) : null}
 
-      <TouchableOpacity
-        className="mx-4 mb-3 mt-2 rounded-lg bg-charcoal py-3"
-        onPress={() => setCurrentUri(merchantCallbackUrl)}
-      >
-        <Text className="text-center text-white font-msbold">I have paid — confirm</Text>
-      </TouchableOpacity>
+      <View style={{ paddingHorizontal: 16, paddingTop: 10, paddingBottom: 8 }}>
+        <TouchableOpacity
+          activeOpacity={0.85}
+          onPress={() => setCurrentUri(merchantCallbackUrl)}
+          style={{ height: 52, borderRadius: 14, borderWidth: 1.5, borderColor: '#D4AF37', alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 8 }}
+        >
+          <Ionicons name="checkmark-done" size={18} color="#D4AF37" />
+          <Text style={{ fontFamily: 'Montserrat-SemiBold', fontSize: 15, color: '#D4AF37' }}>I&apos;ve paid, confirm my deposit</Text>
+        </TouchableOpacity>
+      </View>
 
       {visible ? (
         <ActivityIndicator
           size="large"
-          color="#111625"
+          color="#D4AF37"
           style={{ position: 'absolute', top: height / 2, left: width / 2 }}
         />
       ) : null}
