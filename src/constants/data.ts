@@ -170,19 +170,20 @@ export const GAME_DETAILS: Record<GameKey, GameDetail> = {
   },
 };
 
-// Only real, confirmed contacts go here. An empty value hides that item in Help and Support,
-// so the app never shows a dead link or a dummy number. FAQ and Helpful Tips are in-app screens;
-// set tutorialVideoUrl to add a "Watch the tutorial video" button to Helpful Tips.
+// Fallbacks shown until the real details are entered in the admin panel (Settings → Contact &
+// social links); any value set there replaces the one here. The social links are PLACEHOLDERS
+// (each platform's home page) until the real handles are known. Phone stays empty on purpose:
+// a made-up number would send players to a stranger. An empty value hides that item.
 export const SUPPORT_LINKS = {
   tutorialVideoUrl: '',
   supportPhone: '',
-  supportEmail: '',
+  supportEmail: 'support@plusergames.com',
   social: {
-    facebook: '',
-    instagram: '',
-    x: '',
+    facebook: 'https://www.facebook.com/',
+    instagram: 'https://www.instagram.com/',
+    x: 'https://x.com/',
     linkedin: '',
-    tiktok: '',
+    tiktok: 'https://www.tiktok.com/',
   },
 };
 
