@@ -94,7 +94,7 @@ export default function Register() {
   return (
     <AuthScreen
       title="Create your account"
-      subtitle="Join Pluser Games in under a minute. We'll email you a code to confirm it's you."
+      subtitle="Join Pluser Games in under a minute. We'll text and email you a code to confirm it's you."
       footer={<AuthFooterLink question="Already have an account?" action="Log in" onPress={() => router.replace('/(onboarding)/LogIn')} />}
     >
       <View style={{ flexDirection: 'row', gap: 12 }}>

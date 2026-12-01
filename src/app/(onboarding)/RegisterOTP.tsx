@@ -85,12 +85,14 @@ export default function RegisterOTP() {
 
   return (
     <AuthScreen
-      title="Check your email"
+      title="Check your phone"
       subtitle="Enter the code to confirm your account and start playing."
       footer={<AuthFooterLink question="Wrong details?" action="Edit account" onPress={() => router.back()} />}
     >
       <CodeEntry
-        sentTo={account?.email ? maskDestination(account.email) : 'your email'}
+        sentTo={[account?.phone ? maskDestination(account.phone) : '', account?.email ? maskDestination(account.email) : '']
+          .filter(Boolean)
+          .join(' and ') || 'your phone and email'}
         onChange={(code) => {
           setOtp(code);
           if (error) setError(undefined);

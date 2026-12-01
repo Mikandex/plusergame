@@ -7,7 +7,7 @@ import { useAuthStore } from '@/store/AuthStore';
 import { useLoaderStore } from '@/store/loaderStore';
 import { useProfileStore } from '@/store/ProfileStore';
 import { getApiErrorMessage, isUnverifiedAccountMessage } from '@/utils/apiErrorMessage';
-import { identifierSchema, identifierToPayload, type IdentifierPayload, IDENTIFIER_LABEL, IDENTIFIER_PLACEHOLDER } from '@/utils/identifier';
+import { identifierSchema, identifierToPayload, type IdentifierPayload, IDENTIFIER_LABEL, IDENTIFIER_PLACEHOLDER, PHONE_LOGIN_ENABLED } from '@/utils/identifier';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { router } from 'expo-router';
@@ -222,7 +222,7 @@ export default function LogIn() {
     >
       <AuthField
         label={IDENTIFIER_LABEL}
-        icon="mail-outline"
+        icon={PHONE_LOGIN_ENABLED ? "person-outline" : "mail-outline"}
         placeholder={IDENTIFIER_PLACEHOLDER}
         value={form.identifier}
         onChangeText={setField('identifier')}
@@ -230,7 +230,7 @@ export default function LogIn() {
         keyboardType="email-address"
         autoCapitalize="none"
         autoCorrect={false}
-        autoComplete="email"
+        autoComplete="username"
         textContentType="username"
         returnKeyType="next"
         onSubmitEditing={() => passwordRef.current?.focus()}

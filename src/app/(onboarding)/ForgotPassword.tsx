@@ -47,7 +47,7 @@ export default function ForgotPassword() {
     >
       <AuthField
         label={IDENTIFIER_LABEL}
-        icon="mail-outline"
+        icon={PHONE_LOGIN_ENABLED ? "person-outline" : "mail-outline"}
         placeholder={IDENTIFIER_PLACEHOLDER}
         value={identifier}
         onChangeText={(v) => {
@@ -58,8 +58,8 @@ export default function ForgotPassword() {
         keyboardType="email-address"
         autoCapitalize="none"
         autoCorrect={false}
-        autoComplete="email"
-        textContentType="emailAddress"
+        autoComplete="username"
+        textContentType="username"
         returnKeyType="send"
         onSubmitEditing={handleContinue}
         autoFocus

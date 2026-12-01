@@ -2,9 +2,9 @@ import z from 'zod';
 
 // Screens that sign a user in or recover an account accept either a phone number or an email.
 
-// SMS delivery is not set up yet (no approved Lenhub sender ID), so log in and password
-// reset take an email only. Set back to true once SMS codes arrive.
-export const PHONE_LOGIN_ENABLED = false;
+// Log in and password reset accept a phone number or an email. Set to false to go
+// email-only if SMS delivery (Lenhub) stops working.
+export const PHONE_LOGIN_ENABLED = true;
 
 export const IDENTIFIER_LABEL = PHONE_LOGIN_ENABLED ? 'Phone Number or Email' : 'Email';
 export const IDENTIFIER_PLACEHOLDER = PHONE_LOGIN_ENABLED ? '08010000001 or name@email.com' : 'name@email.com';
